@@ -311,6 +311,17 @@ export class Intro
     update()
     {
         this.circle.smoothedProgress.value += (this.circle.progress - this.circle.smoothedProgress.value) * this.game.ticker.delta * 10
+
+        // Where the label is on the screen (the start picture is darkened behind it)
+        const background = this.game.world.grid?.background
+        if(background)
+        {
+            const position = this.label.position.clone()
+            position.y -= 0.25
+            position.project(this.game.view.camera)
+            background.labelPosition.value.set(position.x * 0.5 + 0.5, 0.5 - position.y * 0.5)
+            background.labelStrength.value = background.portrait ? Math.min(this.label.scale.x, 1) : 0
+        }
     }
 
     destroy()

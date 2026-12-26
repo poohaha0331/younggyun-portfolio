@@ -10,7 +10,7 @@ export class Grass
         this.game = Game.getInstance()
 
         this.subdivisions = 280
-        const halfExtent = this.game.view.optimalArea.radius
+        const halfExtent = Math.min(this.game.view.optimalArea.coverRadius, this.game.view.optimalArea.radius * 1.16)
         this.size = halfExtent * 2
         this.count = this.subdivisions * this.subdivisions
         this.fragmentSize = this.size / this.subdivisions
@@ -31,7 +31,7 @@ export class Grass
         // Resize
         this.game.viewport.events.on('throttleChange', () =>
         {
-            const halfExtent = this.game.view.optimalArea.radius
+            const halfExtent = Math.min(this.game.view.optimalArea.coverRadius, this.game.view.optimalArea.radius * 1.16)
             this.size = halfExtent * 2
             this.surface = this.size * this.size
             this.surfaceOverflow = Math.max(0, this.surface - this.surfaceIdeal) / this.surfaceIdeal

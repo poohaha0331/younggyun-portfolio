@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>최영균의 호수공원</title>
 
     <meta name="description" content="자전거로 호수공원을 달리며 둘러보는 최영균의 3D 포트폴리오. 프로젝트, 기술, 경력, 연락처를 볼 수 있습니다.">
@@ -55,6 +55,13 @@
                 <button data-name="open" class="js-button open"></button>
                 <button data-name="close" class="js-button close"></button>
             </div>
+        </div>
+
+        <!-- Joystick of phones and tablets -->
+        <div class="js-joystick joystick" aria-hidden="true">
+            <span class="arrow"></span><span class="arrow"></span><span class="arrow"></span><span class="arrow"></span>
+            <div class="js-joystick-knob knob"></div>
+            <div class="hint">끌어서 달려 보세요</div>
         </div>
 
         <!-- Menu trigger -->
@@ -265,7 +272,8 @@
                                     <li><b>자전거 대여소</b>연락처</li>
                                 </ul>
                                 <a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>[[pdfPages]]쪽</small></a>
-                                <p class="text text-faded">방향키나 <span class="nowrap">W A S D</span>로 달리고, 건물 앞 ◆ 표시에서 <span class="nowrap">Enter</span>를 누르면 내용을 볼 수 있어요. 지도는 <span class="nowrap">M</span> 키로 열어요.</p>
+                                <p class="text text-faded only-touch">왼쪽 아래 조이스틱을 끌어 달리고, 건물 앞에 서면 나오는 <span class="nowrap">상호작용 버튼</span>을 누르면 내용을 볼 수 있어요. 지도는 오른쪽 위 지도 버튼으로 열어요.</p>
+                                <p class="text text-faded only-keyboard">방향키나 <span class="nowrap">W A S D</span>로 달리고, 건물 앞 ◆ 표시에서 <span class="nowrap">Enter</span>를 누르면 내용을 볼 수 있어요. 지도는 <span class="nowrap">M</span> 키로 열어요.</p>
                             </div>
                         </div>
 
@@ -586,7 +594,7 @@
                                                 <table>
                                                     <tbody>
                                                         <tr>
-                                                            <td><span class="key">한 손가락</span></td>
+                                                            <td><span class="key">조이스틱</span></td>
                                                             <td>자전거 움직이기</td>
                                                         </tr>
                                                         <tr>

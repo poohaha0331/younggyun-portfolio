@@ -35,23 +35,56 @@ export class Grid
             fall: [ 'ui/intro/bg-autumn-afternoon.webp' ],
             winter: [ 'ui/intro/bg-winter-evening.webp' ],
         }[Seasons.getStartSeason()]
+        const picture = pictures[Math.floor(Math.random() * pictures.length)]
         this.background = {}
         this.background.mix = uniform(0)
         this.background.inside = uniform(1)          // the picture also covers the inside of the circle until the visit starts
         this.background.scale = uniform(vec2(1, 1))
         this.background.aspect = 1844 / 853
+        this.background.portrait = null
+        this.background.labelPosition = uniform(vec2(0.5, 0.5))      // on the screen, see Intro.update()
+        this.background.labelStrength = uniform(0)
+        this.background.screenRatio = uniform(this.game.viewport.ratio)
+        this.background.node = null
 
-        this.background.texture = new THREE.TextureLoader().load(pictures[Math.floor(Math.random() * pictures.length)], (loaded) =>
+        // Upright screens (phones, tablets) get their own picture, with both sides of the path close together
+        const loadPicture = () =>
         {
-            this.background.aspect = loaded.image.width / loaded.image.height
-            this.updateBackgroundScale()
-            gsap.to(this.background.mix, { value: 1, duration: 0.6, overwrite: true })
-        })
-        this.background.texture.colorSpace = THREE.SRGBColorSpace
-        this.background.texture.flipY = false
+            const portrait = this.game.viewport.ratio < 1
+            if(portrait === this.background.portrait)
+                return
+
+            this.background.portrait = portrait
+            const loadedTexture = new THREE.TextureLoader().load(portrait ? picture.replace('.webp', '-portrait.webp') : picture, (loaded) =>
+            {
+                // Turned again while loading
+                if(this.background.portrait !== portrait)
+                    return
+
+                const previous = this.background.texture
+                this.background.texture = loaded
+                if(this.background.node)
+                    this.background.node.value = loaded
+                if(previous && previous !== loaded)
+                    previous.dispose()
+
+                this.background.aspect = loaded.image.width / loaded.image.height
+                this.updateBackgroundScale()
+                gsap.to(this.background.mix, { value: 1, duration: 0.6, overwrite: true })
+            })
+            loadedTexture.colorSpace = THREE.SRGBColorSpace
+            loadedTexture.flipY = false
+
+            if(!this.background.texture)
+                this.background.texture = loadedTexture
+        }
+        loadPicture()
 
         this.updateBackgroundScale = () =>
         {
+            loadPicture()
+            this.background.screenRatio.value = this.game.viewport.ratio
+
             const screenAspect = this.game.viewport.ratio
             if(screenAspect > this.background.aspect)
                 this.background.scale.value.set(1, this.background.aspect / screenAspect)        // wider screen: crop top / bottom
@@ -87,7 +120,8 @@ export class Grid
             hasLightBounce: false
         })
         
-        const backgroundColor = texture(this.background.texture, screenUV.sub(0.5).mul(this.background.scale).add(0.5)).rgb
+        this.background.node = texture(this.background.texture, screenUV.sub(0.5).mul(this.background.scale).add(0.5))
+        const backgroundColor = this.background.node.rgb
 
         uvGridMaterial.outputNode = Fn(() =>
         {
@@ -104,7 +138,12 @@ export class Grid
             // Soft shadow under the bike (the picture gets no real shadow)
             const shadowOffset = offset.sub(vec2(- 0.35, 0.25))
             const shadow = float(1).sub(smoothstep(0.35, 1.1, shadowOffset.mul(vec2(1.9, 0.75)).length())).mul(0.38)
-            const picture = backgroundColor.mul(float(1).sub(shadow))
+
+            // Darker behind the white "start" label, so it can be read on snow and flowers
+            const labelOffset = screenUV.sub(this.background.labelPosition).mul(vec2(this.background.screenRatio, 1))
+            const labelShade = float(1).sub(smoothstep(0.03, 0.13, labelOffset.length())).mul(this.background.labelStrength).mul(0.62)
+
+            const picture = backgroundColor.mul(float(1).sub(shadow)).mul(float(1).sub(labelShade))
 
             return mix(defaultMaterial.outputNode, vec4(picture, 1), this.background.mix)
         })()

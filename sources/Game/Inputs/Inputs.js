@@ -6,6 +6,7 @@ import Keyboard from './Keyboard.js'
 import { InteractiveButtons } from './InteractiveButtons.js'
 import { Wheel } from './Wheel.js'
 import { Nipple } from './Nipple.js'
+import { Joystick } from './Joystick.js'
 import ObservableSet from '../utilities/ObservableSet.js'
 
 export class Inputs
@@ -46,6 +47,7 @@ export class Inputs
         this.setWheel()
         this.setInteractiveButtons()
         this.setNipple()
+        this.setJoystick()
 
         this.addActions(actions)
         
@@ -58,6 +60,13 @@ export class Inputs
         }, 0)
         
         document.documentElement.classList.add(`is-mode-mouse-keyboard`)
+
+        // Phone or tablet: touch controls and texts from the first screen, not only after the first touch
+        if(matchMedia('(hover: none) and (pointer: coarse)').matches)
+        {
+            this.pointer.mode = Pointer.MODE_TOUCH
+            this.updateMode(Inputs.MODE_TOUCH)
+        }
     }
 
     setKeyboard()
@@ -163,6 +172,26 @@ export class Inputs
                 return
                 
             this.nipple.updateFromPointer(this.pointer, action)
+        })
+    }
+
+    setJoystick()
+    {
+        this.joystick = new Joystick()
+
+        this.joystick.events.on('start', () =>
+        {
+            this.updateMode(Inputs.MODE_TOUCH)
+        })
+
+        this.joystick.events.on('change', (angle, strength) =>
+        {
+            this.nipple.updateFromJoystick(true, angle, strength)
+        })
+
+        this.joystick.events.on('end', () =>
+        {
+            this.nipple.updateFromJoystick(false)
         })
     }
 
@@ -327,6 +356,10 @@ export class Inputs
 
     update()
     {
+        // Menu, window or scene opened while riding: let go of the joystick
+        if(this.joystick.active && !this.filters.has('wandering') && !this.filters.has('racing'))
+            this.joystick.end()
+
         this.pointer.update()
         this.gamepad.update()
         this.nipple.update()

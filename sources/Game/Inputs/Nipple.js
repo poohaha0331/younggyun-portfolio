@@ -25,6 +25,7 @@ export class Nipple
         this.targetAngle = 0
         this.forward = true
         this.inRadiusLow = false
+        this.fromJoystick = false      // driven by the on-screen joystick instead of a finger on the ground
 
         this.setMeshes()
     }
@@ -127,8 +128,22 @@ export class Nipple
         this.mesh.rotation.y = - angle
     }
 
+    updateFromJoystick(active, angle = 0, strength = 0)
+    {
+        this.fromJoystick = active
+        this.active = active
+        this.inRadiusLow = false
+        this.targetAngle = angle        // the camera always looks north: the angle on the screen is the angle on the ground
+        this.progress = strength
+        this.uniforms.progress.value = strength
+    }
+
     updateFromPointer(pointer, action)
     {
+        // The joystick has priority
+        if(this.fromJoystick)
+            return
+
         // Start
         if(action.trigger === 'start')
         {
@@ -236,7 +251,8 @@ export class Nipple
             this.smallestAngle = smallestAngle(this.angle, this.targetAngle)
             let smallestAngleAbs = Math.abs(this.smallestAngle)
 
-            this.forward = smallestAngleAbs < this.forwardAmplitude / 2
+            // The joystick turns the bike round, and only backs up when pulled straight back
+            this.forward = smallestAngleAbs < (this.fromJoystick ? Math.PI * 0.89 : this.forwardAmplitude / 2)
                 
             this.uniforms.forward.value = this.forward ? 1 : 0
 
@@ -266,8 +282,8 @@ export class Nipple
             // Color multiplier
             this.uniforms.colorMultiplier.value = this.progress === 1 ? 1.5 : 1
 
-            // Group visiblity
-            this.group.visible = true
+            // Group visiblity (the joystick already shows the direction)
+            this.group.visible = !this.fromJoystick || this.animated
         }
 
         else
