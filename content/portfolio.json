@@ -1,0 +1,18 @@
+{
+  "name": "최영균",
+  "email": "poohaha0331@gmail.com",
+  "github": "github.com/poohaha0331",
+  "site": "younggyun-portfolio.netlify.app",
+  "course": {
+    "name": "헬스케어 AX 서비스 개발 과정",
+    "school": "스마트인재개발원",
+    "hours": "960시간",
+    "period": "2026.06.19–12.16"
+  },
+  "projects": {
+    "fitbti": { "team": "초코파이썬", "members": "4명", "period": "2026.07.21–07.24" },
+    "ownhome": { "team": "내손을JAVA", "members": "5명", "period": "2026.08.12–09.29", "role": "프론트엔드" },
+    "halo": { "team": "세세한 영재", "members": "5명", "period": "2026.10.14–12.16", "role": "화면 시안 개선" }
+  },
+  "pdfPages": 15
+}

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>최영균의 호수공원</title>
 
     <meta name="description" content="자전거로 호수공원을 달리며 둘러보는 최영균의 3D 포트폴리오. 프로젝트, 기술, 경력, 연락처를 볼 수 있습니다.">
@@ -48,13 +48,20 @@
         <div class="js-touch-buttons touch-buttons">
             <div class="js-overlay overlay"></div>
             <div class="list">
-                <button data-name="interact" class="js-button interact">상호작용</button>
+                <button data-name="interact" class="js-button interact">보기</button>
                 <button data-name="unstuck" class="js-button unstuck">빠져나오기</button>
                 <button data-name="previous" class="js-button previous"></button>
                 <button data-name="next" class="js-button next"></button>
                 <button data-name="open" class="js-button open"></button>
                 <button data-name="close" class="js-button close"></button>
             </div>
+        </div>
+
+        <!-- Joystick of phones and tablets -->
+        <div class="js-joystick joystick" aria-hidden="true">
+            <span class="arrow"></span><span class="arrow"></span><span class="arrow"></span><span class="arrow"></span>
+            <div class="js-joystick-knob knob"></div>
+            <div class="hint">끌어서 달려 보세요</div>
         </div>
 
         <!-- Menu trigger -->
@@ -264,8 +271,9 @@
                                     <li><b>게시판</b>경력과 학습</li>
                                     <li><b>자전거 대여소</b>연락처</li>
                                 </ul>
-                                <a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>15쪽</small></a>
-                                <p class="text text-faded">방향키나 <span class="nowrap">W A S D</span>로 달리고, 건물 앞 ◆ 표시에서 <span class="nowrap">Enter</span>를 누르면 내용을 볼 수 있어요. 지도는 <span class="nowrap">M</span> 키로 열어요.</p>
+                                <a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>[[pdfPages]]쪽</small></a>
+                                <p class="text text-faded only-touch">왼쪽 아래 조이스틱을 끌어 달리고, 건물 앞에 서면 오른쪽 아래에 나오는 <span class="nowrap">보기 버튼</span>을 누르세요. 지도는 오른쪽 위 지도 버튼으로 열어요.</p>
+                                <p class="text text-faded only-keyboard">방향키나 <span class="nowrap">W A S D</span>로 달리고, 건물 앞 ◆ 표시에서 <span class="nowrap">Enter</span>를 누르면 내용을 볼 수 있어요. 지도는 <span class="nowrap">M</span> 키로 열어요.</p>
                             </div>
                         </div>
 
@@ -275,7 +283,7 @@
                             <div class="content-inner">
                                 <div class="js-project-list">
                                     <div class="title">프로젝트</div>
-                                    <div class="sb-head"><p>보고 싶은 프로젝트를 골라 주세요</p><a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>15쪽</small></a></div>
+                                    <div class="sb-head"><p>보고 싶은 프로젝트를 골라 주세요</p><a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>[[pdfPages]]쪽</small></a></div>
                                     <div class="sb-list">
                                         <button class="js-project-card portfolio-card" data-project="ownhome">
                                             <img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy">
@@ -298,6 +306,7 @@
                                             <figure class="portfolio-video">
                                                 <video class="js-project-video" src="portfolio/ounhome-demo.mp4" poster="portfolio/ounhome-demo.webp" width="1920" height="1080" controls playsinline muted preload="none" aria-label="오운홈 시연영상"></video>
                                                 <figcaption>시연영상 51초 · 소리 없음 · 새 디자인을 입힌 프론트엔드를 예시 데이터로 촬영</figcaption>
+                                                <p class="sb-rotate only-touch">가로로 돌려 전체 화면으로 보세요</p>
                                             </figure>
                                             <ul class="sb-chips">
                                                 <li>운동 · 캘리브레이션 · 미션</li>
@@ -305,10 +314,10 @@
                                                 <li>지역 · 크루 랭킹</li>
                                             </ul>
                                         </div>
-                                        <ul class="sb-facts">
-                                                <li><b>팀</b><span>내손을JAVA · 5명</span></li>
-                                                <li><b>기간</b><span>2026.08.12 – 09.29</span></li>
-                                                <li><b>역할</b><span>프론트엔드 담당</span></li>
+                                        <ul class="sb-facts is-paired">
+                                                <li><b>팀</b><span>[[projects.ownhome.team]] · [[projects.ownhome.members]]</span></li>
+                                                <li><b>기간</b><span>[[projects.ownhome.period]]</span></li>
+                                                <li><b>역할</b><span>[[projects.ownhome.role]] 담당</span></li>
                                                 <li><b>기술</b><span>HTML · CSS · JavaScript<br>MediaPipe Pose · Canvas · 카메라 API</span></li>
                                             </ul>
                                     </div>
@@ -325,6 +334,7 @@
                                             <figure class="portfolio-video">
                                                 <video class="js-project-video" src="portfolio/halo-demo.mp4" poster="portfolio/halo-demo.webp" width="1920" height="1080" controls playsinline muted preload="none" aria-label="HALO 시연영상"></video>
                                                 <figcaption>시연영상 44초 · 소리 없음 · 앱과 워치는 화면 시안, 관리자 웹은 실제 코드를 예시 데이터로 촬영</figcaption>
+                                                <p class="sb-rotate only-touch">가로로 돌려 전체 화면으로 보세요</p>
                                             </figure>
                                             <ul class="sb-chips">
                                                 <li>작업자 · 관리자 앱</li>
@@ -332,8 +342,9 @@
                                                 <li>관리자 웹</li>
                                             </ul>
                                         </div>
-                                        <ul class="sb-facts">
-                                                <li><b>팀</b><span>세세한 영재 · 5명</span></li>
+                                        <ul class="sb-facts is-paired">
+                                                <li><b>팀</b><span>[[projects.halo.team]] · [[projects.halo.members]]</span></li>
+                                                <li><b>기간</b><span>[[projects.halo.period]]</span></li>
                                                 <li><b>역할</b><span>모바일 앱, 워치, 관리자 웹의 화면 시안 개선</span></li>
                                                 <li><b>팀 기술</b><span>Wear OS · Kotlin · Flutter · Spring Boot<br>MySQL · SQLite · Python</span></li>
                                                 <li><b>검증</b><span>알림 취소 시간이 끝난 뒤 관리자 폰 진동까지 약 2.7초 (팀 시범 검증)</span></li>
@@ -376,7 +387,7 @@
                                     </div>
                                 <h2 class="title">교육과 자격증</h2>
                                 <ul class="portfolio-facts">
-                                    <li><span class="label">2026.06 – 12</span><span class="value">스마트인재개발원 헬스케어 AX 서비스 개발 과정 수료 <span class="nowrap">(960시간)</span></span></li>
+                                    <li><span class="label">[[course.months]]</span><span class="value">[[course.school]] [[course.name]] 수료 <span class="nowrap">([[course.hours]])</span></span></li>
                                     <li><span class="label">2026.11</span><span class="value">Microsoft Certified: <span class="nowrap">Azure AI Fundamentals</span> <span class="nowrap">(AI-901)</span></span></li>
                                 </ul>
                             </div>
@@ -388,9 +399,9 @@
                                 <div class="title">경력</div>
                                 <p class="text">지금까지 배우고 해 온 일</p>
                                 <div class="sb-cards is-two">
-                                    <div class="sb-card sb-career"><span class="when"><b>2026.06 – 12</b>교육</span><h3>헬스케어 AX 서비스 개발 과정</h3><p>스마트인재개발원 · 960시간 수료<br>팀 프로젝트 3회 참여</p></div>
-                                    <button class="js-open-project sb-card sb-career has-photo" data-project="ownhome"><span class="when"><b>2026.08 – 09</b>프로젝트</span><h3>오운홈 (OWN HOME)</h3><p>프론트엔드 담당 · 팀 내손을JAVA<br>운동 · 미션 · 홈크루 · 랭킹 화면 구현</p><img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy"></button>
-                                    <button class="js-open-project sb-card sb-career has-photo" data-project="halo"><span class="when"><b>2026.10 – 12</b>프로젝트</span><h3>HALO</h3><p>화면 설계 · 팀 세세한 영재<br>작업자 · 관리자 앱, 워치, 관리자 웹</p><img src="portfolio/halo-factory.webp" alt="" loading="lazy"></button>
+                                    <div class="sb-card sb-career"><span class="when"><b>[[course.months]]</b>교육</span><h3>[[course.name]]</h3><p>[[course.school]] · [[course.hours]] 수료<br>팀 프로젝트 3회 참여</p></div>
+                                    <button class="js-open-project sb-card sb-career has-photo" data-project="ownhome"><span class="when"><b>[[projects.ownhome.months]]</b>프로젝트</span><h3>오운홈 (OWN HOME)</h3><p>[[projects.ownhome.role]] 담당 · 팀 [[projects.ownhome.team]]<br>운동 · 미션 · 홈크루 · 랭킹 화면 구현</p><img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy"></button>
+                                    <button class="js-open-project sb-card sb-career has-photo" data-project="halo"><span class="when"><b>[[projects.halo.months]]</b>프로젝트</span><h3>HALO</h3><p>화면 설계 · 팀 [[projects.halo.team]]<br>작업자 · 관리자 앱, 워치, 관리자 웹</p><img src="portfolio/halo-factory.webp" alt="" loading="lazy"></button>
                                     <div class="sb-card sb-career"><span class="when"><b>2026.11</b>자격증</span><h3>Azure AI Fundamentals</h3><p>Microsoft Certified · AI-901 취득</p></div>
                                 </div>
                                 <p class="portfolio-credits">이 사이트는 Bruno Simon의 <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">folio-2025</a>(MIT)를 바탕으로 만들었어요. 음악 Kounine(CC0) · 간판 글꼴 Archivo Black, Noto Sans CJK KR · 메뉴 글꼴 Pretendard(SIL OFL 1.1) · <a href="license.txt" target="_blank" rel="noreferrer">라이선스 전문</a></p>
@@ -404,9 +415,9 @@
                                 <p class="text">끝까지 둘러봐 주셔서 감사합니다! 프로젝트나 협업에 관심이 있으시면 편하게 연락 주세요.</p>
                                 <ul class="text portfolio-links">
                                     <li><span class="label">GitHub</span><span class="value"><a href="https://github.com/poohaha0331" target="_blank" rel="noreferrer">github.com/poohaha0331</a></span></li>
-                                    <li><span class="label">이메일</span><span class="value"><a href="mailto:poohaha0331@gmail.com">poohaha0331@gmail.com</a></span></li>
+                                    <li><span class="label">이메일</span><span class="value"><a href="mailto:[[email]]">[[email]]</a></span></li>
                                 </ul>
-                                <a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>15쪽</small></a>
+                                <a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>[[pdfPages]]쪽</small></a>
                                 <p class="text text-faded">기획서, 화면설계서, 발표자료 등 프로젝트 자료는 메일로 요청해 주시면 보내 드립니다.</p>
                             </div>
                         </div>
@@ -585,7 +596,7 @@
                                                 <table>
                                                     <tbody>
                                                         <tr>
-                                                            <td><span class="key">한 손가락</span></td>
+                                                            <td><span class="key">조이스틱</span></td>
                                                             <td>자전거 움직이기</td>
                                                         </tr>
                                                         <tr>

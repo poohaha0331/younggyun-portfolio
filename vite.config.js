@@ -38,6 +38,33 @@ const dropUnusedFiles = () =>
     }
 }
 
+// Facts shared by the site and the PDF live in content/portfolio.json; [[key]] in index.html is replaced with them
+const fillContent = () => ({
+    name: 'fill-content',
+    transformIndexHtml:
+    {
+        order: 'pre',
+        handler(html)
+        {
+            const data = JSON.parse(fs.readFileSync(new URL('./content/portfolio.json', import.meta.url), 'utf-8'))
+            const read = (keys) => keys.reduce((value, key) => value?.[key], data)
+            return html.replace(/\[\[([\w.]+)\]\]/g, (token, name) =>
+            {
+                const keys = name.split('.')
+                let value = read(keys)
+                if(keys.at(-1) === 'months')
+                {
+                    const [ start, end ] = read([ ...keys.slice(0, -1), 'period' ]).split('–')
+                    value = `${start.slice(0, 7)} – ${end.split('.').at(-2)}`
+                }
+                if(value === undefined)
+                    throw new Error(`content/portfolio.json has no value for ${token}`)
+                return value
+            })
+        }
+    }
+})
+
 export default {
     root: 'sources/', // Sources files (typically where index.html is)
     envDir: '../',  // Directory where the env file is located
@@ -57,8 +84,9 @@ export default {
     },
     plugins:
     [
+        fillContent(),
         wasm(),
-        restart({ restart: [ '../static/**', ] }), // Restart server on static file change
+        restart({ restart: [ '../static/**', '../content/**' ] }), // Restart server on static file change
         nodePolyfills(),
         // basicSsl()
         dropUnusedFiles()

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
+import { Inputs } from '../Inputs/Inputs.js'
 import { attribute, cameraNormalMatrix, color, cross, dot, float, Fn, hash, If, materialNormal, min, mix, modelNormalMatrix, modelViewMatrix, normalWorld, PI, PI2, positionGeometry, positionLocal, positionWorld, rotateUV, step, texture, time, uniform, uv, uvec4, varying, vec2, vec3, vec4, viewportSize } from 'three/tsl'
 import { clamp, remapClamp } from '../utilities/maths.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -11,7 +12,10 @@ export class Snow
         this.game = Game.getInstance()
 
         this.achievementAchieved = this.game.achievements.groups.get('weatherSnow')?.items[0].achieved
-        this.size = this.game.view.optimalArea.radius * 2
+        // Made once: on phones and tablets, big enough for the upright position too
+        const ratio = this.game.viewport.ratio
+        const isTouch = this.game.inputs.mode === Inputs.MODE_TOUCH
+        this.size = this.game.view.optimalArea.getCoverRadius(isTouch ? Math.min(ratio, 1 / ratio) : ratio) * 2
         this.halfSize = this.size * 0.5
         this.subdivisions = 256
         // this.size = 10

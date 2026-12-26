@@ -8,3 +8,5 @@ dist
 .autosave
 __pycache__/
 *.pyc
+pdf/out/
+pdf/_page.html

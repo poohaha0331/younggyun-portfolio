@@ -9,6 +9,14 @@ export class InteractivePoints
     static ALIGN_LEFT = 1
     static ALIGN_RIGHT = 2
 
+    // Places that show something: "지도" => "지도 보기". The others are already an action ("레이스 시작!", "초기화").
+    static VIEWABLE = [ '지도', '조작법', '프로젝트', '소개', '경력', '연락처', '업적', '실험실', '제작 이야기' ]
+
+    static getActionText(text)
+    {
+        return InteractivePoints.VIEWABLE.includes(text) ? `${text} 보기` : text
+    }
+
     static STATE_HIDDEN = 3
     static STATE_OPEN = 4
     static STATE_CONCEALED = 5
@@ -463,6 +471,9 @@ export class InteractivePoints
 
             // Reveal
             this.sounds.reveal.play()
+
+            // Touch button: says what it opens here
+            this.game.inputs.interactiveButtons.setText('interact', InteractivePoints.getActionText(text))
 
             // Callback
             if(typeof item.revealCallback === 'function')

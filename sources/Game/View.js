@@ -117,6 +117,9 @@ export class View
     {
         const defaultRespawn = this.game.respawns.getDefault()
         
+        this.startPosition = defaultRespawn.position.clone()
+        this.startExtraDistance = 0
+
         this.focusPoint = {}
         this.focusPoint.trackedPosition = new THREE.Vector3(defaultRespawn.position.x, 0, defaultRespawn.position.z)
         this.focusPoint.isTracking = true
@@ -169,6 +172,12 @@ export class View
         }
     }
 
+    // Camera distance at which the big letters of the starting square fill 93% of the width (measured for ratios from 0.39 to 1.3)
+    getRadiusForName(ratio)
+    {
+        return Math.min(33.5 / ratio - 4.5, 90)
+    }
+
     setOptimalArea()
     {
         this.optimalArea = {}
@@ -209,6 +218,31 @@ export class View
         // this.optimalArea.quad2Helper = new Line2(geometry, material)
         // this.optimalArea.quad2Helper.computeLineDistances()
         // this.game.scene.add(this.optimalArea.quad2Helper)
+
+        // Radius of the ground needed around the optimal area, with the camera stepped back on the starting square (see getRadiusForName)
+        this.optimalArea.getCoverRadius = (ratio = this.game.viewport.ratio) =>
+        {
+            const overflow = Math.max(1, this.idealRatio / ratio) - 1
+            const radius = Math.max(this.spherical.radius.edges.max + overflow * this.spherical.radius.nonIdealRatioOffset, this.getRadiusForName(ratio))
+
+            const camera = this.defaultCamera.clone()
+            camera.aspect = ratio
+            camera.position.setFromSphericalCoords(radius, this.spherical.phi, this.spherical.theta)
+            camera.lookAt(new THREE.Vector3())
+            camera.updateProjectionMatrix()
+            camera.updateMatrixWorld()
+
+            const point = new THREE.Vector3()
+            let coverRadius = this.optimalArea.radius
+            for(const corner of [ [ - 1, - 1 ], [ 1, - 1 ], [ - 1, 1 ], [ 1, 1 ] ])
+            {
+                this.optimalArea.raycaster.setFromCamera(new THREE.Vector2(...corner), camera)
+                if(this.optimalArea.raycaster.ray.intersectPlane(this.optimalArea.floorPlane, point))
+                    coverRadius = Math.max(coverRadius, Math.abs(point.x - this.optimalArea.basePosition.x) + 2, Math.abs(point.z - this.optimalArea.basePosition.z) + 2)
+            }
+
+            return coverRadius
+        }
 
         this.optimalArea.update = () =>
         {
@@ -275,6 +309,8 @@ export class View
             // Put back state
             this.defaultCamera.position.copy(savedPosition)
             this.defaultCamera.quaternion.copy(savedQuaternion)
+
+            this.optimalArea.coverRadius = this.optimalArea.getCoverRadius()
 
             // Save
             this.optimalArea.needsUpdate = false
@@ -704,7 +740,13 @@ export class View
         }
 
         // Radius
-        const radiusMax = this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset
+        const radiusMaxDefault = this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset
+
+        // Narrow screens (phones): step back on the starting square until the whole name fits, then come back closer while riding away.
+        const distanceToStart = Math.hypot(this.focusPoint.smoothedPosition.x - this.startPosition.x, this.focusPoint.smoothedPosition.z - this.startPosition.z)
+        const radiusForName = this.getRadiusForName(this.game.viewport.ratio)
+        this.startExtraDistance = Math.max(0, radiusForName - radiusMaxDefault) * (1 - smoothstep(distanceToStart, 9, 30))
+        const radiusMax = radiusMaxDefault + this.startExtraDistance
         this.spherical.radius.current = lerp(this.spherical.radius.edges.min, radiusMax, 1 - this.zoom.smoothedRatio)
         this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current, this.spherical.phi, this.spherical.theta)
 

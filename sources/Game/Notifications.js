@@ -161,7 +161,10 @@ export class Notifications
 
     update()
     {
-        if(this.state === Notifications.STATE_VISIBLE && !this.timeHold)
+        // Hidden behind the menu or a window: its time waits too
+        const covered = this.game.inputs.filters.has('menu') || this.game.inputs.filters.has('modal')
+
+        if(this.state === Notifications.STATE_VISIBLE && !this.timeHold && !covered)
         {
             this.timeLeft = Math.max(0, this.timeLeft - this.game.ticker.delta)
             const ratio = this.timeLeft / this.timeTotal
