@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>최영균의 호수공원</title>
+
+    <meta name="description" content="자전거로 호수공원을 달리며 둘러보는 최영균의 3D 포트폴리오. 프로젝트, 기술, 경력, 연락처를 볼 수 있습니다.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="최영균의 호수공원">
+    <meta property="og:locale" content="ko_KR">
+    <meta property="og:description" content="자전거로 호수공원을 달리며 둘러보는 최영균의 3D 포트폴리오">
+    <meta property="og:url" content="https://younggyun-portfolio.netlify.app/">
+    <meta property="og:image" content="https://younggyun-portfolio.netlify.app/social/share-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://younggyun-portfolio.netlify.app/">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Nunito:wght@400;700;900&display=block" rel="stylesheet">
+    
+    <link rel="stylesheet" href="./style/index.styl">
+
+    <link rel="icon" type="image/png" href="favicons/favicon-96x96.png" sizes="96x96" />
+    <link rel="icon" type="image/svg+xml" href="favicons/favicon.svg" loading="lazy" />
+    <link rel="shortcut icon" href="favicons/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="favicons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Young Gyun's Park" />
+    <link rel="manifest" href="favicons/site.webmanifest" />
+
+    
+</head>
+<body>
+
+    <div class="js-fonts-loader fonts-loader">
+        <div class="font nunito" data-font="400 20px Nunito"> </div>
+        <div class="font amatic-sc" data-font="700 20px 'Amatic SC'"> </div>
+        <div class="font pally" data-font="500 20px Pally-Medium"> </div>
+    </div>
+    
+    <div class="game">
+
+        <canvas class="js-canvas"></canvas>
+
+        <!-- Touch buttons -->
+        <div class="js-touch-buttons touch-buttons">
+            <div class="js-overlay overlay"></div>
+            <div class="list">
+                <button data-name="interact" class="js-button interact">상호작용</button>
+                <button data-name="unstuck" class="js-button unstuck">빠져나오기</button>
+                <button data-name="previous" class="js-button previous"></button>
+                <button data-name="next" class="js-button next"></button>
+                <button data-name="open" class="js-button open"></button>
+                <button data-name="close" class="js-button close"></button>
+            </div>
+        </div>
+
+        <!-- Menu trigger -->
+        <button class="js-menu-trigger menu-trigger">
+            <div class="button-inner">
+                <div class="icon-container">
+                    <div class="icon">
+                        <div class="line"></div>
+                        <div class="line"></div>
+                        <div class="line"></div>
+                    </div>
+                </div>
+            </div>
+        </button>
+
+        <!-- Map trigger -->
+        <button class="js-map-trigger map-trigger">
+            <div class="button-inner">
+                <div class="icon-container">
+                    <img class="map-icon" src="ui/map.svg" loading="lazy">
+                </div>
+            </div>
+        </button>
+
+        <!-- Menu -->
+        <div class="js-menu menu">
+
+            <div class="inner">
+
+                <button class="js-close close">
+                    <div class="button-inner">
+                        <div class="icon-container">
+                            <img class="icon is-default" src="ui/close.svg" loading="lazy">
+                            <span class="icon is-xbox">A</span>
+                        </div>
+                    </div>
+                </button>
+
+                <div class="js-navigation navigation">
+
+                    <!-- Intro -->
+                    <button class="js-navigation-item item" data-name="home">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/home.svg" alt="" loading="lazy"><span>홈</span>
+                            </div>
+                        </div>
+                    </button>
+
+
+                    <!-- Projects (store) -->
+                    <button class="js-navigation-item item" data-name="projects">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/bag.svg" alt="" loading="lazy"><span>프로젝트</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- About (cafe) -->
+                    <button class="js-navigation-item item" data-name="about">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/cup.svg" alt="" loading="lazy"><span>기술</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Career (board) -->
+                    <button class="js-navigation-item item" data-name="career">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/board.svg" alt="" loading="lazy"><span>경력</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Contact (bike rental) -->
+                    <button class="js-navigation-item item" data-name="contact">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/bike.svg" alt="" loading="lazy"><span>연락처</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Intro -->
+                    <button class="js-navigation-item item" data-name="options">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/gear.svg" alt="" loading="lazy"><span>설정</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Controls -->
+                    <button class="js-navigation-item item" data-name="controls">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/controls/gamepad.svg" alt="" loading="lazy"><span>조작법</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Achievements -->
+                    <button class="js-navigation-item item" data-name="achievements">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/medal.svg" alt="" loading="lazy"><span>업적</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Circuit -->
+                    <button class="js-navigation-item item" data-name="circuit">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/wheel.svg" alt="" loading="lazy"><span>레이싱</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Whispers -->
+                    <button class="js-navigation-item item" data-name="whispers">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/whispers/whisper-fill.svg" alt="" loading="lazy"><span>속삭임</span>
+                            </div>
+                        </div>
+                    </button>
+
+                    <!-- Behind the scene -->
+                    <button class="js-navigation-item item" data-name="behindTheScene">
+                        <div class="button-inner">
+                            <div class="icon-container">
+                                <img src="ui/question.svg" alt="" loading="lazy"><span>제작</span>
+                            </div>
+                        </div>
+                    </button>
+                </div>
+
+                <div class="container">
+
+                    <div class="previews js-previews">
+
+                        <!-- Intro -->
+                        <div class="js-preview preview home-preview">
+                            <img class="background" src="ui/previews/home.webp" loading="lazy" draggable="false">
+                        </div>
+
+                        <!-- Projects / About / Contact -->
+                        <div class="js-preview preview projects-preview">
+                            <img class="background" src="ui/previews/projects.webp" loading="lazy" draggable="false">
+                        </div>
+                        <div class="js-preview preview about-preview">
+                            <img class="background" src="ui/previews/about.webp" loading="lazy" draggable="false">
+                        </div>
+                        <div class="js-preview preview career-preview">
+                            <img class="background" src="ui/previews/career.webp" loading="lazy" draggable="false">
+                        </div>
+                        <div class="js-preview preview contact-preview">
+                            <img class="background" src="ui/previews/contact.webp" loading="lazy" draggable="false">
+                        </div>
+
+                        <!-- Options -->
+                        <div class="js-preview preview options-preview">
+                            <img class="background" src="ui/previews/options.webp" loading="lazy" draggable="false">
+                        </div>
+
+                        <!-- Controls -->
+                        <div class="js-preview preview controls-preview">
+                            <img class="background" src="ui/previews/controls.webp" loading="lazy" draggable="false">
+                        </div>
+
+                        <!-- Achievements -->
+                        <div class="js-preview preview achievements-preview">
+                            <img class="background" src="ui/previews/achievements.webp" loading="lazy" draggable="false">
+                        </div>
+
+                        <!-- Circuit -->
+                        <div class="js-preview preview circuit-preview">
+                            <img class="background" src="ui/previews/circuit.webp" loading="lazy" draggable="false">
+                        </div>
+
+                        <!-- Whispers -->
+                        <div class="js-preview preview whispers-preview">
+                            <img class="background" src="ui/previews/whispers.webp" loading="lazy" draggable="false">
+                            <div class="js-preview-message message title"> <span class="js-text text" contenteditable="">여기에 메시지를 적어 주세요</span><div class="js-flag flag"></div> </div>
+                        </div>
+
+                        <!-- Behind the scene -->
+                        <div class="js-preview preview behindTheScene-preview">
+                            <img class="background" src="ui/previews/behindTheScene.webp" loading="lazy" draggable="false">
+                        </div>
+
+                    </div>
+
+                    <div class="contents js-contents">
+                        <!-- Intro -->
+                        <div class="js-content content home-content portfolio-content">
+                            <div class="content-inner">
+                                <div class="title">최영균의 호수공원</div>
+                                <p class="text">반가워요! 프로젝트를 하나씩 해 나가며 성장하고 있는 개발자 <strong class="nowrap">최영균</strong>이에요. 자전거를 타고 공원을 천천히 둘러보세요.</p>
+                                <ul class="sb-guide">
+                                    <li><b>편의점</b>제가 만든 프로젝트</li>
+                                    <li><b>카페</b>소개와 기술</li>
+                                    <li><b>게시판</b>경력과 학습</li>
+                                    <li><b>자전거 대여소</b>연락처</li>
+                                </ul>
+                                <a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>15쪽</small></a>
+                                <p class="text text-faded">방향키나 <span class="nowrap">W A S D</span>로 달리고, 건물 앞 ◆ 표시에서 <span class="nowrap">Enter</span>를 누르면 내용을 볼 수 있어요. 지도는 <span class="nowrap">M</span> 키로 열어요.</p>
+                            </div>
+                        </div>
+
+
+                        <!-- Projects (STORE 24) -->
+                        <div class="js-content content projects-content portfolio-content">
+                            <div class="content-inner">
+                                <div class="js-project-list">
+                                    <div class="title">프로젝트</div>
+                                    <div class="sb-head"><p>보고 싶은 프로젝트를 골라 주세요</p><a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>15쪽</small></a></div>
+                                    <div class="sb-list">
+                                        <button class="js-project-card portfolio-card" data-project="ownhome">
+                                            <img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy">
+                                            <span class="portfolio-card-text"><strong>오운홈</strong><span>웹캠 자세 분석 홈트레이닝 서비스</span><em>프론트엔드 · 시연영상 51초</em></span>
+                                        </button>
+                                        <button class="js-project-card portfolio-card" data-project="halo">
+                                            <img src="portfolio/halo-factory.webp" alt="" loading="lazy">
+                                            <span class="portfolio-card-text"><strong>HALO</strong><span>갤럭시 워치 산업근로자 안전 모니터링</span><em>화면 설계 · 시연영상 44초</em></span>
+                                        </button>
+                                        <button class="js-project-card portfolio-card" data-project="park">
+                                            <img src="ui/previews/project-park.webp" alt="" loading="lazy">
+                                            <span class="portfolio-card-text"><strong>최영균의 호수공원</strong><span>지금 보고 있는 3D 포트폴리오</span><em>맵 · 건물 · 메뉴 제작</em></span>
+                                        </button>
+                                        </div>
+                                </div>
+                                <div class="js-project-detail portfolio-detail" data-project="ownhome" hidden>
+                                    <div class="sb-head"><div><div class="title">오운홈</div><p>웹캠 자세 분석과 미션 · 보상, 지역 크루를 결합한 홈트레이닝 서비스</p></div><button class="js-project-back portfolio-back">← 프로젝트 목록</button></div>
+                                    <div class="sb-main">
+                                        <div>
+                                            <figure class="portfolio-video">
+                                                <video class="js-project-video" src="portfolio/ounhome-demo.mp4" poster="portfolio/ounhome-demo.webp" width="1920" height="1080" controls playsinline muted preload="none" aria-label="오운홈 시연영상"></video>
+                                                <figcaption>시연영상 51초 · 소리 없음 · 새 디자인을 입힌 프론트엔드를 예시 데이터로 촬영</figcaption>
+                                            </figure>
+                                            <ul class="sb-chips">
+                                                <li>운동 · 캘리브레이션 · 미션</li>
+                                                <li>홈크루 · 크루대전</li>
+                                                <li>지역 · 크루 랭킹</li>
+                                            </ul>
+                                        </div>
+                                        <ul class="sb-facts">
+                                                <li><b>팀</b><span>내손을JAVA · 5명</span></li>
+                                                <li><b>기간</b><span>2026.08.12 – 09.29</span></li>
+                                                <li><b>역할</b><span>프론트엔드 담당</span></li>
+                                                <li><b>기술</b><span>HTML · CSS · JavaScript<br>MediaPipe Pose · Canvas · 카메라 API</span></li>
+                                            </ul>
+                                    </div>
+                                    <div class="sb-cards">
+                                        <div class="sb-card"><h3>왜 만들었나요</h3><p>혼자 운동할 때 자세를 확인하기 어렵고 꾸준히 참여하기 힘들다는 문제에서 출발했습니다. 종목 선택부터 캘리브레이션, 결과까지 이어지는 운동 화면과 미션, 홈크루, 랭킹 화면을 만들었습니다.</p></div>
+                                        <div class="sb-card"><h3>문제 해결</h3><p>로그인하면 이전 UI가 다시 나타났습니다. 소개 화면과 메뉴가 서로 다른 렌더 함수를 쓰는 것이 원인이라, router.js의 화면 분기와 공통 CSS를 함께 고치고 PC와 모바일에서 다시 확인했습니다.</p></div>
+                                        <div class="sb-card"><h3>배운 점</h3><p>화면이 어떤 경로로 진입하는지 먼저 파악해야 한다는 것을 배웠습니다. 다음에는 PC · 모바일 점검 항목을 먼저 정리하고, 수정 전후 화면과 이유를 기록하려고 합니다.</p></div>
+                                    </div>
+                                </div>
+                                <div class="js-project-detail portfolio-detail" data-project="halo" hidden>
+                                    <div class="sb-head"><div><div class="title">HALO</div><p>갤럭시 워치로 휴식 중 회복 상태를 살피고, 필요하면 관리자에게 알리는 산업근로자 안전 모니터링</p></div><button class="js-project-back portfolio-back">← 프로젝트 목록</button></div>
+                                    <div class="sb-main">
+                                        <div>
+                                            <figure class="portfolio-video">
+                                                <video class="js-project-video" src="portfolio/halo-demo.mp4" poster="portfolio/halo-demo.webp" width="1920" height="1080" controls playsinline muted preload="none" aria-label="HALO 시연영상"></video>
+                                                <figcaption>시연영상 44초 · 소리 없음 · 앱과 워치는 화면 시안, 관리자 웹은 실제 코드를 예시 데이터로 촬영</figcaption>
+                                            </figure>
+                                            <ul class="sb-chips">
+                                                <li>작업자 · 관리자 앱</li>
+                                                <li>워치</li>
+                                                <li>관리자 웹</li>
+                                            </ul>
+                                        </div>
+                                        <ul class="sb-facts">
+                                                <li><b>팀</b><span>세세한 영재 · 5명</span></li>
+                                                <li><b>역할</b><span>모바일 앱, 워치, 관리자 웹의 화면 시안 개선</span></li>
+                                                <li><b>팀 기술</b><span>Wear OS · Kotlin · Flutter · Spring Boot<br>MySQL · SQLite · Python</span></li>
+                                                <li><b>검증</b><span>알림 취소 시간이 끝난 뒤 관리자 폰 진동까지 약 2.7초 (팀 시범 검증)</span></li>
+                                            </ul>
+                                    </div>
+                                    <div class="sb-cards">
+                                        <div class="sb-card"><h3>10초 확인</h3><p>회복 이상 후보가 생기면 폰과 워치에 10초 확인 창이 뜹니다. "괜찮아요"를 누르면 취소되고, 응답이 없거나 도움을 요청하면 관리자에게 알림이 갑니다.</p></div>
+                                        <div class="sb-card"><h3>워치 SOS</h3><p>40mm · 44mm 원형 화면에 맞췄습니다. 1.5초 길게 누르거나 화면을 3번 터치하면 요청이 가고, 보내는 중부터 대응 완료까지 진행 상태를 보여 줍니다.</p></div>
+                                        <div class="sb-card"><h3>관리자 웹</h3><p>현장 현황, 위험 알림, 근무 시간표, 근무 기록을 한 화면 구조에 담았습니다. 생체 신호는 작업자 폰에만 저장하고, 서버는 상태와 알림 기록만 관리하도록 설계했습니다.</p></div>
+                                    </div>
+                                </div>
+                                <div class="js-project-detail portfolio-detail" data-project="park" hidden>
+                                    <div class="sb-head"><div><div class="title">최영균의 호수공원</div><p>지금 보고 계신 3D 포트폴리오입니다</p></div><button class="js-project-back portfolio-back">← 프로젝트 목록</button></div>
+                                    <div class="sb-main">
+                                        <div>
+                                            <img class="sb-photo" src="portfolio/park-lake.webp" alt="호수공원 맵의 자전거 대여소와 호수" loading="lazy">
+                                        </div>
+                                        <ul class="sb-facts">
+                                                <li><b>바탕</b><span>Bruno Simon의 오픈소스<br>folio-2025 (MIT)</span></li>
+                                                <li><b>직접 바꾼 것</b><span>호수공원 맵, 건물과 간판, 자전거와 주인공, 레이싱 코스</span></li>
+                                                <li><b>기술</b><span>Three.js · WebGPU · JavaScript</span></li>
+                                            </ul>
+                                    </div>
+                                    
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- About (CAFE) -->
+                        <div class="js-content content about-content portfolio-content">
+                            <div class="content-inner">
+                                <div class="title">기술</div>
+                                <p class="text">프로젝트에서 직접 사용한 기술과 도구</p>
+                                <div class="sb-cards">
+                                        <div class="sb-card"><h3>JavaScript</h3><p>바닐라 JavaScript로 화면 구현</p></div>
+                                        <div class="sb-card"><h3>HTML · CSS</h3><p>화면 구조 구현, 배치와 모바일 레이아웃 개선</p></div>
+                                        <div class="sb-card"><h3>UI/UX</h3><p>HALO 작업자 앱 · 워치 · 관리자 대시보드 화면 시안 설계와 개선</p></div>
+                                        <div class="sb-card"><h3>Git / GitHub</h3><p>브랜치 기반 코드 관리와 팀 협업</p></div>
+                                        <div class="sb-card"><h3>협업 도구</h3><p>Notion · Figma · Slack</p></div>
+                                    </div>
+                                <h2 class="title">교육과 자격증</h2>
+                                <ul class="portfolio-facts">
+                                    <li><span class="label">2026.06 – 12</span><span class="value">스마트인재개발원 헬스케어 AX 서비스 개발 과정 수료 <span class="nowrap">(960시간)</span></span></li>
+                                    <li><span class="label">2026.11</span><span class="value">Microsoft Certified: <span class="nowrap">Azure AI Fundamentals</span> <span class="nowrap">(AI-901)</span></span></li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <!-- Career (board) -->
+                        <div class="js-content content career-content portfolio-content">
+                            <div class="content-inner">
+                                <div class="title">경력</div>
+                                <p class="text">지금까지 배우고 해 온 일</p>
+                                <div class="sb-cards is-two">
+                                    <div class="sb-card sb-career"><span class="when"><b>2026.06 – 12</b>교육</span><h3>헬스케어 AX 서비스 개발 과정</h3><p>스마트인재개발원 · 960시간 수료<br>팀 프로젝트 3회 참여</p></div>
+                                    <button class="js-open-project sb-card sb-career has-photo" data-project="ownhome"><span class="when"><b>2026.08 – 09</b>프로젝트</span><h3>오운홈 (OWN HOME)</h3><p>프론트엔드 담당 · 팀 내손을JAVA<br>운동 · 미션 · 홈크루 · 랭킹 화면 구현</p><img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy"></button>
+                                    <button class="js-open-project sb-card sb-career has-photo" data-project="halo"><span class="when"><b>2026.10 – 12</b>프로젝트</span><h3>HALO</h3><p>화면 설계 · 팀 세세한 영재<br>작업자 · 관리자 앱, 워치, 관리자 웹</p><img src="portfolio/halo-factory.webp" alt="" loading="lazy"></button>
+                                    <div class="sb-card sb-career"><span class="when"><b>2026.11</b>자격증</span><h3>Azure AI Fundamentals</h3><p>Microsoft Certified · AI-901 취득</p></div>
+                                </div>
+                                <p class="portfolio-credits">이 사이트는 Bruno Simon의 <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">folio-2025</a>(MIT)를 바탕으로 만들었어요. 음악 Kounine(CC0) · 간판 글꼴 Archivo Black, Noto Sans CJK KR · 메뉴 글꼴 Pretendard(SIL OFL 1.1) · <a href="license.txt" target="_blank" rel="noreferrer">라이선스 전문</a></p>
+                            </div>
+                        </div>
+
+                        <!-- Contact (BIKE RENTAL) -->
+                        <div class="js-content content contact-content portfolio-content">
+                            <div class="content-inner">
+                                <div class="title">연락처</div>
+                                <p class="text">끝까지 둘러봐 주셔서 감사합니다! 프로젝트나 협업에 관심이 있으시면 편하게 연락 주세요.</p>
+                                <ul class="text portfolio-links">
+                                    <li><span class="label">GitHub</span><span class="value"><a href="https://github.com/poohaha0331" target="_blank" rel="noreferrer">github.com/poohaha0331</a></span></li>
+                                    <li><span class="label">이메일</span><span class="value"><a href="mailto:poohaha0331@gmail.com">poohaha0331@gmail.com</a></span></li>
+                                </ul>
+                                <a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>15쪽</small></a>
+                                <p class="text text-faded">기획서, 화면설계서, 발표자료 등 프로젝트 자료는 메일로 요청해 주시면 보내 드립니다.</p>
+                            </div>
+                        </div>
+
+                        <!-- Options -->
+                        <div class="js-content content options-content">
+                            <div class="content-inner">
+                                <div class="title">설정</div>
+                                <table class="options">
+                                    <tbody>
+                                        <tr>
+                                            <td>
+                                                소리 
+                                            </td>
+                                            <td>
+                                                <button class="js-audio-toggle audio-toggle button is-small has-tooltip">
+                                                    <div class="tooltip">소리를 켜고 꺼요</div>
+                                                    <img class="icon icon-audio audio-on" src="ui/audio/audioOn.svg" loading="lazy">
+                                                    <img class="icon icon-audio audio-off" src="ui/audio/audioOff.svg" loading="lazy">
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                화질 
+                                            </td>
+                                            <td>
+                                                <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
+                                                    <div class="tooltip">일부 효과를 켜고 꺼요</div>
+                                                    <span>낮음</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                계절
+                                            </td>
+                                            <td>
+                                                <button class="js-season-toggle season-toggle button is-small has-tooltip">
+                                                    <div class="tooltip">누를 때마다 자동 → 봄 → 여름 → 가을 → 겨울</div>
+                                                    <span>자동</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                끼어서 못 움직여요
+                                            </td>
+                                            <td>
+                                                <button class="js-respawn button is-small has-tooltip">
+                                                    <div class="tooltip">가장 가까운 출발 지점으로 옮겨 줘요</div>
+                                                    다시 출발
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                초기화
+                                            </td>
+                                            <td>
+                                                <button class="js-reset button is-small has-tooltip">
+                                                    <div class="tooltip">움직인 물건을 모두 제자리로 돌려요</div>
+                                                    초기화
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                렌더러
+                                            </td>
+                                            <td>
+                                                <button class="js-renderer button is-small is-disabled is-success has-tooltip">
+                                                    <div class="js-tooltip tooltip">가장 빠르게 동작해요</div>
+                                                    <span>WebGPU</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                서버
+                                            </td>
+                                            <td>
+                                                <button class="js-server button is-small is-disabled has-tooltip">
+                                                    <div class="js-tooltip tooltip"></div>
+                                                    <span>확인 중</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Controls -->
+                        <div class="js-content content controls-content">
+                            <div class="content-inner">
+                                <div class="js-tabs tabs">
+                                    <div class="js-tabs-navigation tabs-navigation">
+                                        <button class="js-tabs-navigation-item tab" data-tabs-name="mouse-keyboard">
+                                            <div class="active-background"></div>
+                                            <span class="icon-container">
+                                                <span class="icon icon-mouse-keyboard"></span>
+                                            </span>
+                                            <span class="label">마우스·키보드</span>
+                                        </button>
+                                        <button class="js-tabs-navigation-item tab" data-tabs-name="touch">
+                                            <div class="active-background"></div>
+                                            <span class="icon-container">
+                                                <span class="icon icon-touch"></span>
+                                            </span>
+                                            <span class="label">모바일·태블릿</span>
+                                        </button>
+                                        <button class="js-tabs-navigation-item tab" data-tabs-name="gamepad">
+                                            <div class="active-background"></div>
+                                            <span class="icon-container">
+                                                <span class="icon icon-gamepad"></span>
+                                            </span>
+                                            <span class="label">게임패드</span>
+                                        </button>
+                                    </div>
+                                    <div class="js-tabs-content text text-small tabs-content">
+
+                                        <!-- Mouse / Keyboard -->
+                                        <div class="js-tabs-content-item tabs-content-item mouse-keyboard" data-tabs-name="mouse-keyboard" data-tabs-default>
+                                            <div class="js-tabs-content-inner list">
+                                                <table>
+                                                    <tbody>
+                                                        <tr>
+                                                            <td><span class="key">WASD</span> 또는 <span class="key">방향키</span></td>
+                                                            <td>이동</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">SHIFT</span></td>
+                                                            <td>빠르게 달리기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">왼쪽 CTRL</span> 또는 <span class="key">B</span></td>
+                                                            <td>브레이크</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">스페이스</span></td>
+                                                            <td>점프</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">ENTER</span></td>
+                                                            <td>상호작용</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">M</span></td>
+                                                            <td>지도</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">L</span></td>
+                                                            <td>소리 끄기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">R</span></td>
+                                                            <td>다시 출발</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">왼쪽 클릭 (드래그)</span></td>
+                                                            <td>카메라 돌리기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">H</span></td>
+                                                            <td>벨</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+
+                                        <!-- Mobile / Tablet -->
+                                        <div class="js-tabs-content-item tabs-content-item touch" data-tabs-name="touch">
+                                            <div class="js-tabs-content-inner list">
+                                                <table>
+                                                    <tbody>
+                                                        <tr>
+                                                            <td><span class="key">한 손가락</span></td>
+                                                            <td>자전거 움직이기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">두 손가락</span></td>
+                                                            <td>카메라 돌리기 / 확대</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">자전거를 탭</span></td>
+                                                            <td>점프</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+
+                                        <!-- Gamepad -->
+                                        <div class="js-tabs-content-item tabs-content-item gamepad" data-tabs-name="gamepad">
+                                            <div class="js-tabs-content-inner list">
+                                            
+                                                <table>
+                                                    <tbody>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="is-gamepad-button is-xbox key">B</span>
+                                                                <span class="is-gamepad-button is-playstation is-icon circle"></span>
+                                                            </td>
+                                                            <td>빠르게 달리기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="is-gamepad-button is-xbox key">Y</span>
+                                                                <span class="is-gamepad-button is-playstation is-icon triangle"></span>
+                                                            </td>
+                                                            <td>점프</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="is-gamepad-button is-xbox key">X</span>
+                                                                <span class="is-gamepad-button is-playstation is-icon square"></span>
+                                                            </td>
+                                                            <td>브레이크</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="is-gamepad-button is-xbox key">A</span>
+                                                                <span class="is-gamepad-button is-playstation is-icon cross"></span>
+                                                            </td>
+                                                            <td>상호작용 / 나가기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="is-gamepad-button is-xbox key">RT</span>
+                                                                <span class="is-gamepad-button is-playstation key">R2</span>
+                                                            </td>
+                                                            <td>앞으로 가기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td>
+                                                                <span class="is-gamepad-button is-xbox key">LT</span>
+                                                                <span class="is-gamepad-button is-playstation key">L2</span>
+                                                            </td>
+                                                            <td>뒤로 가기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">왼쪽 스틱</span></td>
+                                                            <td>방향 바꾸기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">왼쪽 스틱 누르기</span></td>
+                                                            <td>벨</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">오른쪽 스틱</span></td>
+                                                            <td>카메라 돌리기</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">오른쪽 스틱 누르기</span></td>
+                                                            <td>확대 / 축소</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">Select</span></td>
+                                                            <td>초기화</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td><span class="key">Start</span></td>
+                                                            <td>일시정지</td>
+                                                        </tr>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Achievements -->
+                        <div class="js-content content achievements-content">
+                            <div class="content-inner">
+                                <div class="title">업적</div>
+                                <div class="js-global-progress global-progress">
+                                    <span class="ratio"><span class="js-current current"></span> / <span class="js-total total"></span></span>
+                                    <span class="js-time time">2h 30min 15s</span>
+                                </div>
+                                <div class="rewards-container">
+                                    <div class="title">보상</div>
+                                    <div class="rewards">
+                                        <button class="js-reward reward has-tooltip" data-name="red" data-default>
+                                            <div class="js-tooltip tooltip">달성하면 열려요 <strong></strong></div>
+                                            <img class="picture" src="ui/achievements/rewards/red.webp" loading="lazy">
+                                            <div class="lock">
+                                                <img class="lock-icon" src="ui/lock.svg" loading="lazy">
+                                            </div>
+                                        </button>
+                                        <button class="js-reward reward has-tooltip is-locked" data-name="orange">
+                                            <div class="js-tooltip tooltip">달성하면 열려요 <strong></strong></div>
+                                            <img class="picture" src="ui/achievements/rewards/orange.webp" loading="lazy">
+                                            <div class="lock">
+                                                <img class="lock-icon" src="ui/lock.svg" loading="lazy">
+                                            </div>
+                                        </button>
+                                        <button class="js-reward reward has-tooltip is-locked" data-name="white">
+                                            <div class="js-tooltip tooltip">달성하면 열려요 <strong></strong></div>
+                                            <img class="picture" src="ui/achievements/rewards/white.webp" loading="lazy">
+                                            <div class="lock">
+                                                <img class="lock-icon" src="ui/lock.svg" loading="lazy">
+                                            </div>
+                                        </button>
+                                        <button class="js-reward reward has-tooltip is-locked" data-name="black">
+                                            <div class="js-tooltip tooltip">달성하면 열려요 <strong></strong></div>
+                                            <img class="picture" src="ui/achievements/rewards/black.webp" loading="lazy">
+                                            <div class="lock">
+                                                <img class="lock-icon" src="ui/lock.svg" loading="lazy">
+                                            </div>
+                                        </button>
+                                        <button class="js-reward reward has-tooltip is-locked" data-name="flames">
+                                            <div class="js-tooltip tooltip">달성하면 열려요 <strong></strong></div>
+                                            <img class="picture" src="ui/achievements/rewards/flames.webp" loading="lazy">
+                                            <div class="lock">
+                                                <img class="lock-icon" src="ui/lock.svg" loading="lazy">
+                                            </div>
+                                        </button>
+                                        <button class="js-reward reward has-tooltip is-locked" data-name="abyssal">
+                                            <div class="js-tooltip tooltip">달성하면 열려요 <strong></strong></div>
+                                            <img class="picture" src="ui/achievements/rewards/abyssal.webp" loading="lazy">
+                                            <div class="lock">
+                                                <img class="lock-icon" src="ui/lock.svg" loading="lazy">
+                                            </div>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="js-items items"></div>
+
+                                <div class="horizontal-group">
+                                
+                                    <button class="js-button-reset button button-reset">
+                                        업적 초기화
+                                    </button>
+                                    
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Circuit -->
+                        <div class="js-content content circuit-content">
+                            <div class="content-inner">
+                                <div class="title">레이싱 트랙</div>
+                                
+                                <p class="offline-element text text-danger">
+                                    <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> 이 포트폴리오는 서버 없이 동작해요. 기록은 이 브라우저에만 저장되고, 레이싱 코스의 순위판에서 볼 수 있어요.
+                                </p>
+
+                                <div class="js-leaderboard-container leaderboard-container has-no-score">
+                                    <div class="no-score">아직 오늘 기록이 없어요</div>
+                                    <table class="js-leaderboard leaderboard online-element">
+                                        <tbody>
+                                        </tbody>
+                                    
+                                    </table>
+
+                                    <p class="online-element reset">
+                                        기록 초기화까지 <span class="js-reset-time reset-time"></span>
+                                    </p>
+
+                                </div>
+
+                                <div class="js-racing-buttons racing-buttons horizontal-group">
+                                
+                                    <button class="js-button-restart button">
+                                        <svg class="icon icon-restart" width="20" height="24" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M17 5L10 10V6C5.58172 6 2 9.58172 2 14C2 18.4183 5.58172 22 10 22C14.4183 22 18 18.4183 18 14H20C20 19.5228 15.5228 24 10 24C4.47715 24 0 19.5228 0 14C0 8.47715 4.47715 4 10 4V0L17 5Z" fill="#ffffff"/>
+                                        </svg>
+                                        다시 시작
+                                    </button>
+                                
+                                    <button class="js-button-end button">
+                                        <svg class="icon icon-flag" class="none" width="23" height="20" viewBox="0 0 23 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M0.551758 1.7258C6.55166 -2.27398 11.0001 3.40978 19 1.40953L23 13.4096C15.5952 15.2611 11.6175 10.2589 6.30859 12.6762L8.44824 19.0941L6.55176 19.7269L0.551758 1.7258ZM5.26562 2.00328C4.68209 2.01685 4.07959 2.11674 3.42871 2.37242L6.16309 10.5746C7.17704 10.2014 8.1765 10.0274 9.17188 10.0043C10.8337 9.96566 12.395 10.3531 13.7764 10.7299C15.9783 11.3304 17.9741 11.9562 20.3564 11.806L17.6533 3.69664C13.9491 4.17921 11.0237 3.21654 8.72363 2.58922C7.3553 2.21603 6.29108 1.97952 5.26562 2.00328Z" fill="#ffffff"/>
+                                        </svg>
+                                        끝내기
+                                    </button>
+                                
+                                    <button class="js-button-controls button">
+                                        <svg class="icon icon-controller" width="34" height="22" viewBox="0 0 34 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M24.9901 0C27.2187 0 29.1912 1.98468 30.0877 3.96582C30.9844 5.94795 33.3919 15.0915 33.9373 17.4551C34.4824 19.8185 30.7556 22.1815 26.5741 22.1816C24.3923 19.6363 22.2847 16.7432 19.8465 15H14.2235C11.7707 16.7432 9.6507 19.6363 7.4559 22.1816C3.24927 22.1816 -0.494655 19.8185 0.053558 17.4551C0.602246 15.0917 3.02451 5.94816 3.9266 3.96582C4.82847 1.98469 6.81257 0.000114396 9.05453 0H24.9901ZM8.85532 2.01074C8.38039 2.06286 7.8363 2.30078 7.27133 2.77344C6.62835 3.31144 6.08313 4.05636 5.74692 4.79492C5.3762 5.61 4.5895 8.20768 3.78403 11.1035C3.19639 13.2162 2.63705 15.345 2.28207 16.7588L2.0018 17.9072C1.9553 18.1081 1.96994 18.5603 2.69711 19.124C3.29365 19.5864 5.2646 20.0018 6.56332 20.1357C6.88401 19.7496 7.20912 19.3522 7.54086 18.9434C8.08227 18.2761 8.64694 17.5798 9.22153 16.9062C10.36 15.5716 11.6783 14.3885 13.1112 13.3701L13.6307 13H20.534L21.0555 13.373C22.4808 14.3921 23.7002 15.5757 24.8319 16.9102C25.4031 17.5837 25.9636 18.2811 26.5018 18.9482C26.83 19.3551 27.1523 19.7504 27.4696 20.1348C28.7512 20 30.7095 19.5872 31.2987 19.1279C32.0175 18.5673 32.0359 18.1133 31.9881 17.9053L31.7098 16.7559C31.3569 15.3419 30.8007 13.2132 30.2166 11.1006C29.4159 8.20421 28.6341 5.60492 28.2655 4.79004C27.9309 4.05089 27.3888 3.30754 26.7508 2.77051C26.1096 2.23085 25.4989 2 24.9901 2H9.05453L8.85532 2.01074ZM12.0096 7H14.0096V9H12.0096V11H10.0096V9H8.00961V7H10.0096V5H12.0096V7ZM24.0096 11H22.0096V9H24.0096V11ZM22.0096 9H20.0096V7H22.0096V9ZM26.0096 9H24.0096V7H26.0096V9ZM24.0096 7H22.0096V5H24.0096V7Z" fill="#ffffff"/>
+                                        </svg>
+                                        조작법
+                                    </button>
+                                    
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Whispers -->
+                        <div class="js-content content whispers-content">
+                            <div class="content-inner">
+                                <div class="title">속삭임 남기기</div>
+                                <p class="text">속삭임은 방문자들이 공원에 남기는 짧은 메시지예요.</p>
+                                <p class="text text-small text-faded">
+                                    - 누구나 볼 수 있어요<br />
+                                    - 새 속삭임이 생기면 오래된 것부터 사라져요 (최대 30개)<br />
+                                    - 한 사람당 하나만 남길 수 있어요<br />
+                                    - 깃발을 하나 골라 주세요<br />
+                                    - 욕설은 안 돼요!<br />
+                                    - 최대 30자까지 쓸 수 있어요
+                                </p>
+                                <p class="offline-element text text-danger">
+                                    <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> 지금은 서버가 꺼져 있어요
+                                </p>
+                                <form class="js-input-group input-group is-message" action="#">
+                                    <div class="js-input-flag input-flag">
+                                        <div class="js-flag-button flag-button">
+                                            <img class="js-flag flag" src="ui/flags/fr.webp" loading="lazy">
+                                            <svg class="none" width="23" height="20" viewBox="0 0 23 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                                <path d="M0.551758 1.7258C6.55166 -2.27398 11.0001 3.40978 19 1.40953L23 13.4096C15.5952 15.2611 11.6175 10.2589 6.30859 12.6762L8.44824 19.0941L6.55176 19.7269L0.551758 1.7258ZM5.26562 2.00328C4.68209 2.01685 4.07959 2.11674 3.42871 2.37242L6.16309 10.5746C7.17704 10.2014 8.1765 10.0274 9.17188 10.0043C10.8337 9.96566 12.395 10.3531 13.7764 10.7299C15.9783 11.3304 17.9741 11.9562 20.3564 11.806L17.6533 3.69664C13.9491 4.17921 11.0237 3.21654 8.72363 2.58922C7.3553 2.21603 6.29108 1.97952 5.26562 2.00328Z" fill="white"/>
+                                            </svg>
+                                        </div>
+
+                                        <div class="js-flag-select flag-select">
+                                            <div class="js-flag-close close-mini">
+                                                <img src="ui/close-mini.svg" loading="lazy">
+                                            </div>
+                                            <div class="js-flag-remove remove">
+                                                <img src="ui/remove.svg" loading="lazy">
+                                            </div>
+                                            <input type="text" class="js-flag-search search" placeholder="Search…">
+                                            <div class="js-no-result no-result">
+                                                결과가 없어요
+                                            </div>
+                                            <div class="choices">
+                                                <div class="js-scroller scroller">
+                                                    
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <input class="js-input js-main-focus input-text" type="text" placeholder="Your message" maxlength="30" name="message"/>
+                                    <button class="submit has-icon">
+                                        <svg width="39" height="38" viewBox="0 0 39 38" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M10.984 26.0434C11.087 26.0016 11.1916 25.9584 11.2975 25.914C12.9298 25.2289 14.998 24.1857 16.3708 22.8128C16.8477 22.3359 17.1994 21.573 17.4799 20.7863C17.7749 19.9587 18.0444 18.9447 18.2905 17.831C18.7834 15.6008 19.2022 12.8805 19.541 10.26C19.5427 10.2476 19.5443 10.2352 19.5459 10.2228C19.8659 12.7209 20.2775 15.3149 20.7957 17.4944C21.063 18.6186 21.3637 19.6547 21.7037 20.5201C22.0343 21.3616 22.4398 22.1422 22.963 22.6655C24.5715 24.2739 26.4382 25.3527 27.8827 26.0268C27.9024 26.036 27.922 26.0452 27.9416 26.0542C27.8074 26.1139 27.6701 26.1761 27.5304 26.2406C26.0017 26.9468 24.0681 27.9906 22.8116 29.2618C21.4879 30.6008 20.4455 32.6674 19.7513 34.3012C19.698 34.4266 19.6465 34.5502 19.5967 34.6716C19.5466 34.5489 19.4948 34.424 19.4411 34.2972C18.7484 32.6615 17.7049 30.5918 16.3708 29.2577C15.0363 27.9233 12.966 26.8799 11.3298 26.1873C11.2129 26.1378 11.0975 26.0899 10.984 26.0434Z" stroke="#FFCECA" stroke-width="2"/>
+                                            <path d="M30 17L30 9M26 13L34 13" stroke="#FFCECA" stroke-width="2" stroke-linecap="round"/>
+                                        </svg>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <!-- Behind the scene -->
+                        <div class="js-content content behindTheScene-content portfolio-content">
+                            <div class="content-inner">
+                                <div class="title">제작 이야기</div>
+                                <p class="text">끝까지 둘러봐 주셔서 고마워요!</p>
+
+                                <h2 class="title">브루노 사이먼의 포트폴리오를 바탕으로</h2>
+                                <p class="text">
+                                    이 공원은 <strong class="nowrap">Bruno Simon</strong>의 <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">folio-2025</a>(<a href="https://choosealicense.com/licenses/mit/" target="_blank" rel="noreferrer">MIT 라이선스</a>)를 바탕으로 만들었어요.
+                                    포트폴리오를 공개해 준 덕분에 배울 수 있었어요. 원본은 <a href="https://bruno-simon.com" target="_blank" rel="noreferrer">bruno-simon.com</a>에서 볼 수 있어요.
+                                </p>
+
+                                <h2 class="title">제가 바꾼 것</h2>
+                                <p class="text">호수공원 맵, 편의점·카페·자전거 대여소 같은 건물과 간판, 자전거와 주인공, 산책하는 사람들과 동물들, 계절 바꾸기, 지도와 메뉴의 글과 그림을 새로 만들었어요.</p>
+
+                                <h2 class="title">Three.js</h2>
+                                <p class="text"><a href="https://threejs.org" target="_blank" rel="noreferrer">Three.js</a>로 3D 화면을 그리고, <a href="https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language" target="_blank" rel="noreferrer">TSL</a>로 WebGL과 WebGPU에서 모두 동작해요.</p>
+
+                                <h2 class="title">음악</h2>
+                                <p class="text">음악은 Kounine(<a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Linktree</a>)이 원본 포트폴리오를 위해 만든 곡으로, <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer">CC0 라이선스</a>로 공개되어 있어요.</p>
+
+                                <h2 class="title">사용한 라이브러리</h2>
+                                <ul class="text">
+                                    <li>물리 엔진 ⇒ <a href="https://rapier.rs" target="_blank" rel="noreferrer">Rapier</a></li>
+                                    <li>오디오 ⇒ <a href="https://howlerjs.com" target="_blank" rel="noreferrer">Howler.js</a></li>
+                                    <li>글꼴 ⇒ <a href="https://fonts.google.com/specimen/Amatic+SC" target="_blank" rel="noreferrer">Amatic SC</a>, <a href="https://fonts.google.com/specimen/Nunito" target="_blank" rel="noreferrer">Nunito</a>, <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noreferrer">Pretendard</a></li>
+                                </ul>
+
+                                <p class="text text-faded text-align-right">— 최영균</p>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Modals -->
+        <div class="js-modals modals">
+
+            <!-- Circuit end -->
+            <div class="js-modal modal circuit-end" data-name="circuit-end">
+                <div class="container">
+                    <div class="content">
+                        <button class="js-close close">
+                            <img class="icon is-default" src="ui/close.svg" loading="lazy">
+                            <span class="icon is-xbox">A</span>
+                        </button>
+
+                        <div class="your-time">
+                            내 기록
+                            <br /><span class="js-time value">00:00:000</span>
+                        </div>
+
+                        <p class="offline-element text text-danger">
+                            <img src="ui/warning.svg" loading="lazy" alt="" class="icon"> 서버가 없어서 기록은 이 브라우저에만 저장돼요.
+                        </p>
+
+                        <p class="not-top-10 text">
+                            아쉽게도 10위 안에는 들지 못했어요.
+                        </p>
+
+                        <div class="horizontal-group">
+                        
+                            <form class="js-input-group input-group is-name-tag online-element" action="#">
+                                <div class="js-input-flag input-flag">
+                                    <div class="js-flag-button flag-button">
+                                        <img class="js-flag flag" src="ui/flags/fr.webp" loading="lazy">
+                                        <svg class="none" width="23" height="20" viewBox="0 0 23 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                            <path d="M0.551758 1.7258C6.55166 -2.27398 11.0001 3.40978 19 1.40953L23 13.4096C15.5952 15.2611 11.6175 10.2589 6.30859 12.6762L8.44824 19.0941L6.55176 19.7269L0.551758 1.7258ZM5.26562 2.00328C4.68209 2.01685 4.07959 2.11674 3.42871 2.37242L6.16309 10.5746C7.17704 10.2014 8.1765 10.0274 9.17188 10.0043C10.8337 9.96566 12.395 10.3531 13.7764 10.7299C15.9783 11.3304 17.9741 11.9562 20.3564 11.806L17.6533 3.69664C13.9491 4.17921 11.0237 3.21654 8.72363 2.58922C7.3553 2.21603 6.29108 1.97952 5.26562 2.00328Z" fill="white"/>
+                                        </svg>
+                                    </div>
+
+                                    <div class="js-flag-select flag-select">
+                                        <div class="js-flag-close close-mini">
+                                            <img src="ui/close-mini.svg" loading="lazy">
+                                        </div>
+                                        <div class="js-flag-remove remove">
+                                            <img src="ui/remove.svg" loading="lazy">
+                                        </div>
+                                        <input type="text" class="js-flag-search search" placeholder="Search…">
+                                        <div class="js-no-result no-result">
+                                            결과가 없어요
+                                        </div>
+                                        <div class="choices">
+                                            <div class="js-scroller scroller">
+                                                
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <input class="js-input js-main-focus input-text" type="text" placeholder="---" maxlength="3" />
+                                <button class="submit has-text">
+                                    등록
+                                </button>
+                            </form>
+
+                            <div class="or">
+                                또는
+                            </div>
+
+                            <button class="js-button-restart button">
+                                <svg class="icon icon-restart" width="20" height="24" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M17 5L10 10V6C5.58172 6 2 9.58172 2 14C2 18.4183 5.58172 22 10 22C14.4183 22 18 18.4183 18 14H20C20 19.5228 15.5228 24 10 24C4.47715 24 0 19.5228 0 14C0 8.47715 4.47715 4 10 4V0L17 5Z" fill="#ffffff"/>
+                                </svg>
+                                다시 시작
+                            </button>
+
+                        </div>
+                    
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map -->
+            <div class="js-modal modal map" data-name="map">
+
+                <button class="js-close close">
+                    <div class="button-inner">
+                        <div class="icon-container">
+                            <img class="icon is-default" src="ui/close.svg" loading="lazy">
+                            <span class="icon is-xbox">A</span>
+                        </div>
+                    </div>
+                </button>
+
+                <div class="js-map-container map-container">
+                    <img class="js-texture texture" loading="lazy">
+                    <div class="js-player player"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Notifications -->
+        <div class="js-notifications notifications">
+            <div class="js-items items"></div>
+        </div>
+
+    </div>
+
+    <script type="module" src="./index.js"></script>
+</body>
+</html>
