@@ -55,7 +55,8 @@ const fillContent = () => ({
                 if(keys.at(-1) === 'months')
                 {
                     const [ start, end ] = read([ ...keys.slice(0, -1), 'period' ]).split('–')
-                    value = `${start.slice(0, 7)} – ${end.split('.').at(-2)}`
+                    const endMonth = end.split('.').at(-2)
+                    value = start.slice(5, 7) === endMonth ? start.slice(0, 7) : `${start.slice(0, 7)} – ${endMonth}`
                 }
                 if(value === undefined)
                     throw new Error(`content/portfolio.json has no value for ${token}`)

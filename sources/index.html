@@ -284,20 +284,53 @@
                                 <div class="js-project-list">
                                     <div class="title">프로젝트</div>
                                     <div class="sb-head"><p>보고 싶은 프로젝트를 골라 주세요</p><a class="sb-pdf" href="portfolio/younggyun-portfolio.pdf" target="_blank" rel="noopener">포트폴리오 PDF 보기 <small>[[pdfPages]]쪽</small></a></div>
-                                    <div class="sb-list">
+                                    <!-- Oldest first: add new projects at the end -->
+                                    <div class="hs js-hscroll">
+                                    <div class="sb-list hs-list js-hscroll-list">
+                                        <button class="js-project-card portfolio-card" data-project="fitbti">
+                                            <img src="portfolio/fitbti-app.webp" alt="" loading="lazy" draggable="false">
+                                            <span class="portfolio-card-text"><strong>FIT-BTI</strong><span>성향 테스트로 맞춤 운동 추천</span><em>미니 프로젝트 · [[projects.fitbti.members]] 공동 기획</em></span>
+                                        </button>
                                         <button class="js-project-card portfolio-card" data-project="ownhome">
-                                            <img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy">
+                                            <img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy" draggable="false">
                                             <span class="portfolio-card-text"><strong>오운홈</strong><span>웹캠 자세 분석 홈트레이닝 서비스</span><em>프론트엔드 · 시연영상 51초</em></span>
                                         </button>
                                         <button class="js-project-card portfolio-card" data-project="halo">
-                                            <img src="portfolio/halo-factory.webp" alt="" loading="lazy">
+                                            <img src="portfolio/halo-factory.webp" alt="" loading="lazy" draggable="false">
                                             <span class="portfolio-card-text"><strong>HALO</strong><span>갤럭시 워치 산업근로자 안전 모니터링</span><em>화면 설계 · 시연영상 44초</em></span>
                                         </button>
                                         <button class="js-project-card portfolio-card" data-project="park">
-                                            <img src="ui/previews/project-park.webp" alt="" loading="lazy">
+                                            <img src="ui/previews/project-park.webp" alt="" loading="lazy" draggable="false">
                                             <span class="portfolio-card-text"><strong>최영균의 호수공원</strong><span>지금 보고 있는 3D 포트폴리오</span><em>맵 · 건물 · 메뉴 제작</em></span>
                                         </button>
+                                    </div>
+                                    </div>
+                                </div>
+                                <div class="js-project-detail portfolio-detail" data-project="fitbti" hidden>
+                                    <div class="sb-head"><div><div class="title">FIT-BTI</div><p>성향 테스트로 나에게 맞는 운동을 추천하고, 가까운 모임까지 이어 주는 앱 기획</p></div><button class="js-project-back portfolio-back">← 프로젝트 목록</button></div>
+                                    <div class="sb-main">
+                                        <div>
+                                            <div class="hs js-hscroll">
+                                                <div class="sb-screens hs-list js-hscroll-list">
+                                                    <img src="portfolio/fitbti-1.webp" width="552" height="1062" alt="예상 화면 1: 운동 성향 질문에 답하는 화면" loading="lazy" draggable="false">
+                                                    <img src="portfolio/fitbti-2.webp" width="552" height="1062" alt="예상 화면 2: 나의 운동 유형 결과 화면" loading="lazy" draggable="false">
+                                                    <img src="portfolio/fitbti-3.webp" width="552" height="1062" alt="예상 화면 3: 가까운 운동 모임을 지도에서 보는 화면" loading="lazy" draggable="false">
+                                                </div>
+                                            </div>
+                                            <p class="sb-note">예상 화면 · 팀 시안을 바탕으로 새로 그린 예시이며, 실제 앱은 만들기 전 기획 단계예요</p>
                                         </div>
+                                        <ul class="sb-facts is-paired">
+                                                <li><b>팀</b><span>[[projects.fitbti.team]] · [[projects.fitbti.members]]</span></li>
+                                                <li><b>기간</b><span>[[projects.fitbti.period]]</span></li>
+                                                <li><b>역할</b><span>역할을 나누지 않고 [[projects.fitbti.members]]이 함께 진행</span></li>
+                                                <li><b>한 일</b><span>데이터 분석, 가설 검증, 화면 시안 기획</span></li>
+                                            </ul>
+                                    </div>
+                                    <div class="sb-cards">
+                                        <div class="sb-card"><h3>왜 기획했나요</h3><p>시간, 관심, 정보가 부족해 운동을 시작하지 못하거나 중간에 포기합니다. 나에게 맞는 운동을 찾기 어렵다는 문제에서 출발했습니다.</p></div>
+                                        <div class="sb-card"><h3>핵심 기능</h3><p>성향 테스트 결과로 혼자 하는 운동이나 함께하는 운동을 추천하고, 가까운 모임을 안내합니다.</p></div>
+                                        <div class="sb-card"><h3>팀 결과물</h3><p>가설 검증부터 예상 화면까지 4일 동안 함께 만들었습니다. 헬스케어 과정에서 처음 진행한 미니 프로젝트입니다.</p></div>
+                                    </div>
                                 </div>
                                 <div class="js-project-detail portfolio-detail" data-project="ownhome" hidden>
                                     <div class="sb-head"><div><div class="title">오운홈</div><p>웹캠 자세 분석과 미션 · 보상, 지역 크루를 결합한 홈트레이닝 서비스</p></div><button class="js-project-back portfolio-back">← 프로젝트 목록</button></div>
@@ -398,11 +431,15 @@
                             <div class="content-inner">
                                 <div class="title">경력</div>
                                 <p class="text">지금까지 배우고 해 온 일</p>
-                                <div class="sb-cards is-two">
-                                    <div class="sb-card sb-career"><span class="when"><b>[[course.months]]</b>교육</span><h3>[[course.name]]</h3><p>[[course.school]] · [[course.hours]] 수료<br>팀 프로젝트 3회 참여</p></div>
-                                    <button class="js-open-project sb-card sb-career has-photo" data-project="ownhome"><span class="when"><b>[[projects.ownhome.months]]</b>프로젝트</span><h3>오운홈 (OWN HOME)</h3><p>[[projects.ownhome.role]] 담당 · 팀 [[projects.ownhome.team]]<br>운동 · 미션 · 홈크루 · 랭킹 화면 구현</p><img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy"></button>
-                                    <button class="js-open-project sb-card sb-career has-photo" data-project="halo"><span class="when"><b>[[projects.halo.months]]</b>프로젝트</span><h3>HALO</h3><p>화면 설계 · 팀 [[projects.halo.team]]<br>작업자 · 관리자 앱, 워치, 관리자 웹</p><img src="portfolio/halo-factory.webp" alt="" loading="lazy"></button>
-                                    <div class="sb-card sb-career"><span class="when"><b>2026.11</b>자격증</span><h3>Azure AI Fundamentals</h3><p>Microsoft Certified · AI-901 취득</p></div>
+                                <!-- Oldest first: add new entries at the end, the row scrolls when it gets longer -->
+                                <div class="hs js-hscroll">
+                                    <div class="tl-list hs-list js-hscroll-list">
+                                        <div class="tl-item"><b class="tl-date">[[course.months]]</b><i class="tl-line"></i><span class="tl-card"><span class="tl-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M24 12 4 20l20 8 20-8z"/><path d="M12 24v9c6 5 18 5 24 0v-9M42 21v11"/></svg></span><span class="tl-text"><em>교육</em><strong>헬스케어 AX<br>서비스 개발 과정</strong><span>[[course.school]]<br>[[course.hours]] 수료<br>팀 프로젝트 3회 참여</span></span></span></div>
+                                        <button class="js-open-project tl-item" data-project="fitbti"><b class="tl-date">[[projects.fitbti.months]]</b><i class="tl-line"></i><span class="tl-card"><img src="portfolio/fitbti-app.webp" alt="" loading="lazy" draggable="false"><span class="tl-text"><em>미니 프로젝트</em><strong>FIT-BTI</strong><span>맞춤 운동 추천 앱 기획<br>팀 [[projects.fitbti.team]]<br>[[projects.fitbti.members]]이 함께 진행</span></span></span></button>
+                                        <button class="js-open-project tl-item" data-project="ownhome"><b class="tl-date">[[projects.ownhome.months]]</b><i class="tl-line"></i><span class="tl-card"><img src="portfolio/ownhome-mockup.webp" alt="" loading="lazy" draggable="false"><span class="tl-text"><em>프로젝트</em><strong>오운홈</strong><span>[[projects.ownhome.role]] 담당<br>팀 [[projects.ownhome.team]]<br>운동 · 미션 · 랭킹 화면</span></span></span></button>
+                                        <button class="js-open-project tl-item" data-project="halo"><b class="tl-date">[[projects.halo.months]]</b><i class="tl-line"></i><span class="tl-card"><img src="portfolio/halo-factory.webp" alt="" loading="lazy" draggable="false"><span class="tl-text"><em>프로젝트</em><strong>HALO</strong><span>화면 설계<br>팀 [[projects.halo.team]]<br>앱 · 워치 · 관리자 웹</span></span></span></button>
+                                        <div class="tl-item"><b class="tl-date">2026.11</b><i class="tl-line"></i><span class="tl-card"><span class="tl-icon"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="24" cy="19" r="11"/><path d="m17 28-3 14 10-5 10 5-3-14M19 19l4 4 7-7"/></svg></span><span class="tl-text"><em>자격증</em><strong>Azure AI<br>Fundamentals</strong><span>Microsoft Certified<br>AI-901 취득</span></span></span></div>
+                                    </div>
                                 </div>
                                 <p class="portfolio-credits">이 사이트는 Bruno Simon의 <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">folio-2025</a>(MIT)를 바탕으로 만들었어요. 음악 Kounine(CC0) · 간판 글꼴 Archivo Black, Noto Sans CJK KR · 메뉴 글꼴 Pretendard(SIL OFL 1.1) · <a href="license.txt" target="_blank" rel="noreferrer">라이선스 전문</a></p>
                             </div>

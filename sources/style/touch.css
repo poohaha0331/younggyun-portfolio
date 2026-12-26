@@ -58,7 +58,6 @@ html.is-mode-touch .only-keyboard, html:not(.is-mode-touch) .only-touch { displa
     .menu .inner > .close { top: 6px; width: 42px; height: 42px; }
     .menu .contents .content-inner { padding-top: 16px; padding-bottom: 18px; }
     .menu .title { font-size: 28px; }
-    .menu .portfolio-card img { width: 168px; aspect-ratio: 3 / 2; }
     .sb-guide { gap: 8px; margin: 12px 0; }
     .sb-guide li { padding: 10px 14px; font-size: 15.5px; }
     .joystick { bottom: calc(34px + env(safe-area-inset-bottom)); left: calc(28px + env(safe-area-inset-left)); }
