@@ -1,4 +1,5 @@
 import { Game } from './Game.js'
+import { HScroll } from './HScroll.js'
 
 /**
  * STORE 24 page of the menu: a list of project cards, each opening its own detail view.
@@ -48,6 +49,9 @@ export class ProjectsMenu
                 this.show(null, true)
             })
         }
+
+        // Rows that scroll sideways (project list, FIT-BTI screens, career timeline)
+        this.rows = HScroll.createAll(this.game.menu.element)
 
         // Demo videos stop when their page is left
         this.videos = [...this.content.querySelectorAll('.js-project-video')]

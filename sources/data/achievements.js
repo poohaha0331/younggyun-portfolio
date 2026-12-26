@@ -18,7 +18,7 @@ export default
         'projectsOpened',
         '그래서 와이파이도 고칠 수 있어요?',
         '<strong>편의점</strong>에서 모든 프로젝트를 확인해 보세요.',
-        3,
+        4,
         true // Unique
     ],
     [
