@@ -80,6 +80,14 @@ export class InteractiveButtons
         this.updateItems()
     }
 
+    // Words on a button, e.g. "지도 보기" in front of the map
+    setText(name, text)
+    {
+        const item = this.items.get(name)
+        if(item)
+            item.element.textContent = text
+    }
+
     removeItems(list = [])
     {
         for(const itemName of list)
