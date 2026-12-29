@@ -1,3 +1,4 @@
+import { BikeRider } from './BikeRider.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Track } from '../Tracks.js'
@@ -153,6 +154,7 @@ export class VisualVehicle
                     action.play()
                     this.bike.rigged.mixer.update(0)
                 }
+                this.bike.rider = new BikeRider(ride, bikeBody)
             }
             this.bike.trackFront = new THREE.Vector3()
             this.bike.trackRear = new THREE.Vector3()
@@ -551,7 +553,7 @@ export class VisualVehicle
         const speedFactor = clamp(physicalVehicle.speed / 8, 0, 1)
         const targetLean = - this.wheels.steering * 0.9 * speedFactor
         this.bike.lean += (targetLean - this.bike.lean) * Math.min(1, 8 * delta)
-        this.bike.body.rotation.set(this.bike.lean, 0, this.bike.pitch)
+        this.bike.body.rotation.set(this.bike.lean + (this.bike.rider?.lean ?? 0), 0, this.bike.pitch)
 
         // Handlebar / front wheel
         if(this.bike.rigged)
@@ -560,6 +562,7 @@ export class VisualVehicle
             if(rigged.steer)
                 rigged.steer.rotation.y = this.wheels.steering * 0.8
 
+            this.bike.rider?.restore()
             const rollingRigged = !this.game.inputs.actions.get('brake').active || this.game.inputs.actions.get('forward').active || this.game.inputs.actions.get('backward').active
             if(rollingRigged)
             {
@@ -569,8 +572,19 @@ export class VisualVehicle
                 if(rigged.rearWheel) rigged.rearWheel.rotation.x -= angle
 
                 // Pedals: one crank turn every `gearRatio` wheel turns, the clip is one crank turn
-                rigged.mixer.update(angle / rigged.gearRatio / (Math.PI * 2) * rigged.clipDuration)
+                // (a lighter gear at low speed, so that the legs are seen working)
+                const gear = rigged.gearRatio * clamp(0.5 + Math.abs(physicalVehicle.speed) / 24, 0.5, 1)
+                rigged.mixer.update(angle / gear / (Math.PI * 2) * rigged.clipDuration)
             }
+
+            const actions = this.game.inputs.actions
+            this.bike.rider?.update({
+                delta: this.game.ticker.delta,
+                speed: physicalVehicle.speed,
+                steering: this.wheels.steering,
+                pushing: actions.get('forward').active || actions.get('backward').active,
+                grounded: physicalWheels.filter((wheel) => wheel.inContact).length > 2 && this.parts.chassis.matrixWorld.elements[5] > 0.94,
+            })
         }
         else if(this.bike.front)
             this.bike.front.rotation.y = this.wheels.steering * BIKE.steerAmount
