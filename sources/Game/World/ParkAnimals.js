@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
-import { AutoRig, smooth } from './AutoRig.js'
+import { another, blink, smooth } from './Rig.js'
 
 // Park animals: a pigeon flock pecking at seeds (flies off when the bike comes close, comes back later)
 // and a cat, a rabbit and a squirrel wandering on the lawns (run away from the bike).
-// Models: static/animals/animals.glb, in one piece: AutoRig.js gives them bones (head, legs, tail, ears)
+// Models: static/people/people.glb (made by scripts/characters/build.js), each with its own bones; seeds: static/animals/animals.glb
 
 // Pigeon flocks (on paved ground): the avenue, the start plaza, the 3 o'clock road to the circuit
 const FLOCKS = [
@@ -24,102 +24,9 @@ const shortestAngle = (from, to) =>
 }
 
 const follow = (value, target, rate, delta) => value + (target - value) * Math.min(1, rate * delta)
-const TAIL_TURN = - 1.35                     // brings the squirrel's tail from its side to its back
+const SIZE = 1.25                            // a little bigger than life: easy to see from the bike
+const BIRD_SIZE = 1.1
 const random = (min, max) => min + Math.random() * (max - min)
-
-// Bones and what belongs to them (all animals face +x)
-const RIGS = {
-    // The model stands sideways with its face turned to the side: turned so that the body points forward
-    cat: {
-        bake: new THREE.Matrix4().makeRotationY(- Math.PI * 0.5),
-        bones: [
-            [ 'body', null, [ - 0.11, 0.12, 0 ] ],
-            [ 'head', 'body', [ 0.165, 0.27, 0 ] ],
-            [ 'tail1', 'body', [ - 0.17, 0.23, - 0.05 ] ],
-            [ 'tail2', 'tail1', [ - 0.26, 0.31, - 0.05 ] ],
-            [ 'tail3', 'tail2', [ - 0.28, 0.4, - 0.05 ] ],
-            [ 'legFL', 'body', [ 0.155, 0.13, - 0.08 ] ],
-            [ 'legFR', 'body', [ 0.155, 0.13, 0.03 ] ],
-            [ 'legBL', 'body', [ - 0.11, 0.13, - 0.1 ] ],
-            [ 'legBR', 'body', [ - 0.11, 0.13, 0.03 ] ],
-        ],
-        weights: (x, y, z, part) =>
-        {
-            if(part.min.x > 0.02 && part.min.y > 0.2)
-                return { head: 1 }
-            if(part.max.x < - 0.09 && part.min.y > 0.15)
-            {
-                const b = smooth(0.25, 0.33, y)
-                const c = smooth(0.35, 0.43, y)
-                return { tail1: 1 - b, tail2: b * (1 - c), tail3: c }
-            }
-            const leg = 1 - smooth(0.05, 0.13, y)
-            const name = `leg${x > 0.02 ? 'F' : 'B'}${z < (x > 0.02 ? - 0.025 : - 0.035) ? 'L' : 'R'}`
-            return { body: 1 - leg, [name]: leg }
-        },
-    },
-    rabbit: {
-        bones: [
-            [ 'body', null, [ - 0.03, 0.03, 0 ] ],
-            [ 'head', 'body', [ 0.0, 0.19, 0 ] ],
-            [ 'earL', 'head', [ - 0.01, 0.29, - 0.03 ] ],
-            [ 'earR', 'head', [ - 0.01, 0.29, 0.035 ] ],
-            [ 'feet', null, [ 0.03, 0, 0 ] ],
-        ],
-        weights: (x, y, z, part) =>
-        {
-            if(part.min.y > 0.25)
-            {
-                const ear = smooth(0.27, 0.33, y)
-                return { head: 1 - ear, [z < 0 ? 'earL' : 'earR']: ear }
-            }
-            const head = part.min.y > 0.19 ? 1 : smooth(0.165, 0.205, y)
-            const feet = 1 - smooth(0.035, 0.075, y)
-            return { head, feet, body: Math.max(0, 1 - head - feet) }
-        },
-    },
-    // The tail comes out at the side of the model: brought behind the back (tail bone, see updatePose)
-    squirrel: {
-        bones: [
-            [ 'body', null, [ 0.02, 0.03, - 0.09 ] ],
-            [ 'head', 'body', [ 0.04, 0.17, - 0.09 ] ],
-            [ 'tail1', null, [ 0.0, 0.04, - 0.05 ] ],
-            [ 'tail2', 'tail1', [ - 0.05, 0.2, 0.09 ] ],
-            [ 'tail3', 'tail2', [ - 0.05, 0.33, 0.09 ] ],
-        ],
-        weights: (x, y, z, part) =>
-        {
-            // Low: beside the body. High: whatever is outside the round head
-            const low = smooth(0.0, 0.03, z)
-            const high = smooth(0.1, 0.112, Math.hypot(x - 0.05, y - 0.21, z + 0.09))
-            const tail = part.max.y - part.min.y < 0.1 ? 0 : THREE.MathUtils.lerp(low, high, smooth(0.17, 0.23, y))
-            if(tail > 0)
-            {
-                const b = smooth(0.12, 0.24, y)
-                const c = smooth(0.27, 0.37, y)
-                const head = smooth(0.16, 0.2, y)
-                return { tail1: tail * (1 - b), tail2: tail * b * (1 - c), tail3: tail * c, body: (1 - tail) * (1 - head), head: (1 - tail) * head }
-            }
-            const head = smooth(0.16, 0.2, y)
-            return { head, body: 1 - head }
-        },
-    },
-    pigeon: {
-        bones: [
-            [ 'body', null, [ 0, 0.06, 0 ] ],
-            [ 'head', 'body', [ 0.03, 0.16, 0 ] ],
-            [ 'legL', null, [ 0.005, 0.05, - 0.025 ] ],
-            [ 'legR', null, [ 0.005, 0.05, 0.025 ] ],
-        ],
-        weights: (x, y, z, part) =>
-        {
-            if(part.max.y < 0.06)
-                return { [z < 0 ? 'legL' : 'legR']: 1 }
-            const head = part.min.y > 0.17 ? 1 : smooth(0.14, 0.19, y)
-            return { head, body: 1 - head }
-        },
-    },
-}
 
 export class ParkAnimals
 {
@@ -142,10 +49,6 @@ export class ParkAnimals
             })
             this.models[child.name] = child
         }
-
-        this.rigs = {}
-        for(const [ name, options ] of Object.entries(RIGS))
-            this.rigs[name] = new AutoRig(this.models[name === 'pigeon' ? 'pigeonBody' : name], options)
 
         this.bikePosition = new THREE.Vector3()
         this.time = 0
@@ -187,17 +90,10 @@ export class ParkAnimals
             bird.group = new THREE.Group()
             bird.group.rotation.order = 'YZX'
 
-            bird.body = this.rigs.pigeon.create()
+            bird.body = another(this.models.pigeon)
             bird.bones = bird.body.bones
             bird.group.add(bird.body)
-
-            bird.wingRight = this.models.pigeonWingRight.clone()           // positioned on its shoulder pivot (glb node)
-            bird.wingRight.position.sub(bird.bones.body.origin)
-            bird.bones.body.add(bird.wingRight)
-
-            bird.wingLeft = this.models.pigeonWingLeft.clone()
-            bird.wingLeft.position.sub(bird.bones.body.origin)
-            bird.bones.body.add(bird.wingLeft)
+            bird.group.scale.setScalar(BIRD_SIZE)
 
             const angle = Math.random() * Math.PI * 2
             const radius = 0.3 + Math.sqrt(Math.random()) * 1.3
@@ -232,16 +128,16 @@ export class ParkAnimals
     foldWings(bird)
     {
         // The model's wings are folded against the body
-        bird.wingRight.rotation.x = 0
-        bird.wingLeft.rotation.x = 0
+        bird.bones.wingR.rotation.x = 0
+        bird.bones.wingL.rotation.x = 0
     }
 
     flapWings(bird, speed = 28)
     {
         // Open the wings upward / outward and beat
         const angle = 0.75 + Math.sin(this.time * speed + bird.phase) * 0.6
-        bird.wingRight.rotation.x = - angle
-        bird.wingLeft.rotation.x = angle
+        bird.bones.wingR.rotation.x = - angle
+        bird.bones.wingL.rotation.x = angle
     }
 
     takeOff(flock)
@@ -464,11 +360,12 @@ export class ParkAnimals
 
         body.position.copy(body.rest)
         body.position.y += Math.abs(Math.sin(bird.step * Math.PI * 2)) * 0.008 * walk - duck * 0.03
-        body.rotation.set(0, 0, - peck * 0.62 + duck * 0.1 + brake * 0.5)
+        body.rotation.set(0, 0, - peck * 0.5 + duck * 0.1 + brake * 0.5)
         head.position.copy(head.rest)
         head.position.x += thrust * 0.022 * walk + flying * 0.012
         head.position.y += look * 0.012 - flying * 0.012
-        head.rotation.set(0, bird.look, - peck * 0.55 - brake * 0.3)
+        head.rotation.set(0, bird.look, - peck * 0.6 - brake * 0.3)
+        blink(bird.bones, this.time + bird.phase)
         legL.rotation.z = swing - flying * 1.4 + brake * 0.6
         legR.rotation.z = - swing - flying * 1.4 + brake * 0.6
     }
@@ -482,7 +379,7 @@ export class ParkAnimals
             const walker = {
                 ...options,
                 kind: modelName,
-                mesh: this.rigs[modelName].create(),
+                mesh: another(this.models[modelName]),
                 action: 'look',
                 pose: { sit: 0, stretch: 0, alert: 0, nibble: 0, headYaw: 0, headPitch: 0, move: 0, run: 0 },
                 home: new THREE.Vector2(home.x, home.z),
@@ -498,7 +395,7 @@ export class ParkAnimals
                 lookPhase: Math.random() * 10,
             }
             walker.mesh.rotation.order = 'YZX'
-            walker.mesh.scale.setScalar(options.scale ?? 1)
+            walker.mesh.scale.setScalar(options.scale ?? SIZE)
             walker.mesh.position.set(home.x, 0, home.z)
             this.game.scene.add(walker.mesh)
             this.walkers.push(walker)
@@ -660,7 +557,7 @@ export class ParkAnimals
         const rest = 1 - moving
         const breath = Math.sin(this.time * 3 + walker.lookPhase) * 0.012 * rest
 
-        const scale = walker.scale ?? 1
+        const scale = walker.scale ?? SIZE
         walker.mesh.position.set(walker.position.x, height, walker.position.y)
         walker.mesh.rotation.set(roll, walker.yaw, pitch)
         walker.mesh.scale.set(scale * (1 + stretch), scale * (1 - stretch * 0.7 + breath), scale * (1 - stretch * 0.3))
@@ -684,6 +581,7 @@ export class ParkAnimals
         const { pose, kind } = walker
         const bones = walker.mesh.bones
         const time = this.time + walker.lookPhase
+        blink(bones, time)
         const resting = walker.state === 'idle'
         const on = (name) => resting && walker.action === name ? 1 : 0
 
@@ -720,7 +618,7 @@ export class ParkAnimals
         const walk = pose.move * (1 - pose.run)
 
         // Sitting: the front goes up around the hips. Stretching: the front goes down, the tail up
-        const pitch = pose.sit * 0.52 - pose.stretch * 0.3
+        const pitch = pose.sit * 0.5 - pose.stretch * 0.3
         bones.body.rotation.z = pitch
         bones.body.position.copy(bones.body.rest)
         bones.body.position.y -= pose.sit * 0.045
@@ -742,10 +640,9 @@ export class ParkAnimals
             leg.rotation.z = step - pitch + (front ? pose.stretch * 0.7 : pose.sit * 0.25)
         }
 
-        // The model's face looks sideways: a quarter turn brings it forward
         bones.head.position.copy(bones.head.rest)
         bones.head.position.y += Math.sin(phase * 2) * 0.006 * walk
-        bones.head.rotation.set(0, Math.PI * 0.5 + pose.headYaw, - pitch + pose.stretch * 0.25 + Math.sin(time * 0.8) * 0.04, 'ZYX')
+        bones.head.rotation.set(Math.sin(time * 0.7) * 0.06, pose.headYaw, - pitch + pose.stretch * 0.12 + Math.sin(time * 0.8) * 0.04, 'ZYX')
 
         // Tail: slow swish, straight behind when running
         const swish = Math.sin(time * 1.9)
@@ -760,9 +657,9 @@ export class ParkAnimals
         const chew = Math.sin(time * 17) * nibble
 
         // Upright and listening / down at the grass
-        bones.body.rotation.z = pose.alert * 0.16 - nibble * 0.38
+        bones.body.rotation.z = pose.alert * 0.12 - nibble * 0.2
         bones.body.scale.set(1 - pose.alert * 0.06, 1 + pose.alert * 0.16, 1 - pose.alert * 0.06)
-        bones.head.rotation.set(0, pose.headYaw * 0.8, - nibble * 0.45 + chew * 0.05 + pose.alert * 0.02, 'ZYX')
+        bones.head.rotation.set(0, pose.headYaw * 0.8, - nibble * 0.22 + chew * 0.05 + pose.alert * 0.02, 'ZYX')
         bones.head.position.copy(bones.head.rest)
         bones.head.position.x += nibble * 0.02 + pose.run * 0.01
 
@@ -782,17 +679,16 @@ export class ParkAnimals
         const burst = Math.sin(time * 1.4) > - 0.3 ? 1 : 0
         const chew = Math.sin(time * 24) * nibble * burst
 
-        bones.body.rotation.z = pose.alert * 0.1 - pose.run * 0.45 - pose.move * 0.08
+        bones.body.rotation.z = pose.alert * 0.1 - pose.run * 0.3 - pose.move * 0.06
         bones.body.scale.y = 1 + pose.alert * 0.12
         bones.head.rotation.set(0, pose.headYaw, - nibble * 0.22 + chew * 0.07 + pose.run * 0.35, 'ZYX')
 
         // The bushy tail flicks, and streams behind when it runs
         const flick = Math.pow(Math.max(0, Math.sin(time * 1.7)), 12) * Math.sin(time * 22) * 0.25
         const wave = Math.sin(time * 2.2)
-        bones.tail1.rotation.set(0, TAIL_TURN, 0)
-        bones.tail1.rotateX(pose.run * 0.75 + pose.move * 0.1 + wave * 0.04)
-        bones.tail2.rotation.set(wave * 0.06 + flick + pose.run * 0.15, 0, Math.sin(time * 1.6) * 0.07)
-        bones.tail3.rotation.set(Math.sin(time * 2.2 - 0.8) * 0.12 + flick, 0, Math.sin(time * 1.6 - 0.6) * 0.1)
+        bones.tail1.rotation.set(flick * 0.3, 0, pose.run * 0.7 + pose.move * 0.1 + wave * 0.05)
+        bones.tail2.rotation.set(Math.sin(time * 1.6) * 0.09 + flick, 0, wave * 0.06 + pose.run * 0.2)
+        bones.tail3.rotation.set(Math.sin(time * 1.6 - 0.6) * 0.12 + flick, 0, Math.sin(time * 2.2 - 0.8) * 0.12)
     }
 
     update()

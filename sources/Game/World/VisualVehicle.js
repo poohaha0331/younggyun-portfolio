@@ -20,6 +20,8 @@ const BIKE = {
     hip: { x: - 0.38, y: 1.62, z: 0.16 },
     thigh: 0.62,
     shin: 0.64,
+    scale: 0.76,                // sized for the small cartoon cyclist
+    lift: 0.12,                 // brings the tyres on the ground (the car physics hold the body lower)
 }
 
 export class VisualVehicle
@@ -154,7 +156,11 @@ export class VisualVehicle
                     action.play()
                     this.bike.rigged.mixer.update(0)
                 }
-                this.bike.rider = new BikeRider(ride, bikeBody)
+                const rider = this.game.resources.peopleModel?.scene.getObjectByName('rider')
+                if(rider)
+                    this.game.materials.updateObject(rider)
+                this.bike.body.scale.setScalar(BIKE.scale)
+                this.bike.rider = new BikeRider(ride, bikeBody, rider)
             }
             this.bike.trackFront = new THREE.Vector3()
             this.bike.trackRear = new THREE.Vector3()
@@ -546,7 +552,7 @@ export class VisualVehicle
         const targetY = Math.min((frontY + rearY) / 2, - 0.9)
         const targetPitch = Math.atan2(frontY - rearY, BIKE.wheelX * 2)
         const follow = Math.min(1, 25 * delta)
-        this.bike.body.position.y += (targetY - this.bike.body.position.y) * follow
+        this.bike.body.position.y += (targetY + BIKE.lift - this.bike.body.position.y) * follow
         this.bike.pitch += (targetPitch - this.bike.pitch) * follow
 
         // Lean into the turns
@@ -562,7 +568,6 @@ export class VisualVehicle
             if(rigged.steer)
                 rigged.steer.rotation.y = this.wheels.steering * 0.8
 
-            this.bike.rider?.restore()
             const rollingRigged = !this.game.inputs.actions.get('brake').active || this.game.inputs.actions.get('forward').active || this.game.inputs.actions.get('backward').active
             if(rollingRigged)
             {

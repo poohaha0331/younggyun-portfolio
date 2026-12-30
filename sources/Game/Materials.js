@@ -292,6 +292,22 @@ export class Materials
 
     createFromMaterial(baseMaterial)
     {
+        // Cartoon characters (scripts/characters/build.js): soft even shading, no hard shadow across the faces
+        if(baseMaterial.name === 'yg cartoon')
+        {
+            const light = normalWorld.dot(Game.getInstance().lighting.directionUniform).mul(0.5).add(0.5)
+            const shade = mix(vec3(0.70, 0.62, 0.66), vec3(1.0, 0.99, 0.97), light.mul(0.6).add(normalWorld.y.mul(0.2).add(0.2)).smoothstep(- 0.05, 0.85))
+            const material = new MeshDefaultMaterial({
+                colorNode: texture(baseMaterial.map).rgb.mul(shade),
+                hasCoreShadows: false,
+                hasDropShadows: false,
+                hasLightBounce: false
+            })
+            material.name = baseMaterial.name
+            material.map = baseMaterial.map
+            return material
+        }
+
         if(baseMaterial.isMeshLambertNodeMaterial || baseMaterial.isMeshStandardMaterial)
         {
             // Shadow

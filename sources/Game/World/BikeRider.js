@@ -1,22 +1,31 @@
 import * as THREE from 'three/webgpu'
+import { Person } from './Person.js'
+import { blink } from './Rig.js'
 
 const follow = (value, target, rate, delta) => value + (target - value) * Math.min(1, rate * delta)
+const X = new THREE.Vector3(1, 0, 0)
+const Z = new THREE.Vector3(0, 0, 1)
+
+// The cyclist, in the space of the bike: size of the character, place of its hips
+const SIZE = 1.38
+const SADDLE = { x: - 0.5, y: 1.385 }
 
 /**
- * What the cyclist does on top of the pedalling clip:
- * - hands stay on the handlebar when it turns, the head looks into the turn
- * - the body works harder while accelerating
+ * The cartoon cyclist (static/people/people.glb, 'rider') on the bicycle:
+ * - the feet follow the pedals, the hands the handlebar
+ * - looks into the turns, bends down when it speeds up
  * - stopped: leans the bike, puts the left foot on the ground, looks around and stretches now and then
  *
- * Space of the bike: +x forward, +y up, the rider's left is -z, ground at y = 0
+ * Space of the bike: +x forward, +y up, the rider's left is -z
  */
 export class BikeRider
 {
-    constructor(ride, body)
+    constructor(ride, body, model)
     {
-        this.body = body                                        // leans and pitches; its parent does not
         this.ride = ride
+        this.body = body                                        // leans and pitches; its parent does not
         this.lean = 0                                           // added to the lean of the bike
+        this.leanAngle = 0.15
         this.stand = 0
         this.effort = 0
         this.look = 0
@@ -25,97 +34,42 @@ export class BikeRider
         this.time = 0
 
         const get = (name) => ride.getObjectByName(name)
-        this.bones = {}
-        for(const name of [ 'Hips', 'Spine', 'Chest', 'Neck', 'Head', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'R_UpperArm', 'R_Forearm', 'R_Hand', 'L_Thigh', 'L_Shin', 'L_Foot' ])
-            this.bones[name] = get(name)
-        this.valid = Object.values(this.bones).every(Boolean)
+        this.pedals = { L: get('Bike_Pedal_L'), R: get('Bike_Pedal_R') }
+        this.grips = { L: get('Bike_HandGrasp_L'), R: get('Bike_HandGrasp_R') }
+        this.valid = Boolean(model && this.pedals.L && this.pedals.R && this.grips.L && this.grips.R)
         if(!this.valid)
             return
 
-        this.base = new Map(Object.values(this.bones).map((bone) => [ bone, bone.quaternion.clone() ]))
-
-        // Where the hands hold the bar, in the space of the grips
-        ride.updateWorldMatrix(true, true)
-        this.hands = [ 'L', 'R' ].map((side) =>
+        // The cyclist that came with the bicycle
+        const old = get('C_Rider_Body')
+        if(old)
         {
-            const grip = get(`Bike_HandGrasp_${side}`)
-            const hand = this.bones[`${side}_Hand`]
-            return grip ? { grip, upper: this.bones[`${side}_UpperArm`], fore: this.bones[`${side}_Forearm`], hand, offset: grip.worldToLocal(hand.getWorldPosition(new THREE.Vector3())) } : null
-        }).filter(Boolean)
+            old.removeFromParent()
+            old.geometry.dispose()
+        }
 
-        // Left foot on the ground, beside the pedals
-        const hip = body.worldToLocal(this.bones.L_Thigh.getWorldPosition(new THREE.Vector3()))
-        const foot = body.worldToLocal(this.bones.L_Foot.getWorldPosition(new THREE.Vector3()))
-        const reach = this.length(this.bones.L_Thigh, this.bones.L_Shin) + this.length(this.bones.L_Shin, this.bones.L_Foot)
-        this.leanAngle = 0.17
-        this.foot = new THREE.Vector3(hip.x + reach * 0.16, reach * 0.17, hip.z - reach * 0.36)
-        this.sideSign = Math.sign(hip.z || foot.z) || - 1
-
-        this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.c = new THREE.Vector3(); this.d = new THREE.Vector3(); this.e = new THREE.Vector3(); this.f = new THREE.Vector3()
-        this.q = new THREE.Quaternion(); this.q2 = new THREE.Quaternion(); this.q3 = new THREE.Quaternion()
+        this.person = new Person(model)
+        model.position.set(0, 0, 0)
+        model.scale.setScalar(SIZE)
+        body.add(model)
+        this.model = model
+        this.p = Array.from({ length: 4 }, () => new THREE.Vector3())
+        this.q = new THREE.Quaternion()
+        this.q2 = new THREE.Quaternion()
+        this.m = new THREE.Matrix4()
+        this.hint = new THREE.Vector3()
     }
 
-    length(from, to)
+    // Point of an object in the space of the rider
+    place(object, target)
     {
-        return from.getWorldPosition(new THREE.Vector3()).distanceTo(to.getWorldPosition(new THREE.Vector3()))
-    }
-
-    // Before the mixer: it only writes what changed, so the bones must be where it left them
-    restore()
-    {
-        if(this.valid)
-            for(const [ bone, quaternion ] of this.base)
-                bone.quaternion.copy(quaternion)
-    }
-
-    // Rotate a bone around an axis of the bike
-    turn(bone, x, y, z, angle)
-    {
-        this.a.set(x, y, z).applyQuaternion(this.body.getWorldQuaternion(this.q))
-        bone.parent.getWorldQuaternion(this.q2).invert()
-        bone.quaternion.premultiply(this.q3.setFromAxisAngle(this.a.applyQuaternion(this.q2).normalize(), angle))
-        bone.updateMatrixWorld(true)
-    }
-
-    // Rotate a bone so that its child ends up in the direction of a point (world)
-    aim(bone, child, point)
-    {
-        bone.getWorldPosition(this.a)
-        child.getWorldPosition(this.b).sub(this.a).normalize()
-        this.c.copy(point).sub(this.a).normalize()
-        this.q.setFromUnitVectors(this.b, this.c)
-        bone.parent.getWorldQuaternion(this.q2)
-        bone.getWorldQuaternion(this.q3).premultiply(this.q).premultiply(this.q2.invert())
-        bone.quaternion.copy(this.q3)
-        bone.updateMatrixWorld(true)
-    }
-
-    // Two bones reaching for a point; the elbow / knee stays on its side, pushed towards `hint` (direction, world)
-    reach(upper, lower, end, point, hint)
-    {
-        const root = upper.getWorldPosition(this.d)
-        const middle = lower.getWorldPosition(this.e)
-        const l1 = root.distanceTo(middle)
-        const l2 = middle.distanceTo(end.getWorldPosition(this.a))
-        const direction = this.f.copy(point).sub(root)
-        const distance = Math.min(Math.max(direction.length(), Math.abs(l1 - l2) * 1.01), (l1 + l2) * 0.998)
-        direction.normalize()
-        const along = (l1 * l1 + distance * distance - l2 * l2) / (2 * distance)
-        const aside = Math.sqrt(Math.max(0, l1 * l1 - along * along))
-        const pole = this.a.copy(hint ?? middle.sub(root))
-        pole.addScaledVector(direction, - pole.dot(direction)).normalize()
-        const knee = middle.copy(root).addScaledVector(direction, along).addScaledVector(pole, aside)
-        this.aim(upper, lower, knee.clone())
-        this.aim(lower, end, point)
+        return target.setFromMatrixPosition(object.matrixWorld).applyMatrix4(this.m)
     }
 
     update({ delta, speed, steering, pushing, grounded })
     {
         if(!this.valid)
             return
-
-        for(const [ bone, quaternion ] of this.base)
-            quaternion.copy(bone.quaternion)
 
         this.time += delta
         const resting = Math.abs(speed) < 0.35 && !pushing && grounded
@@ -124,7 +78,7 @@ export class BikeRider
 
         this.stand = follow(this.stand, this.stopped > 0.35 ? 1 : 0, resting ? 5 : 11, delta)
         const stand = this.stand * this.stand * (3 - 2 * this.stand)
-        this.lean = stand * this.leanAngle * this.sideSign
+        this.lean = - stand * this.leanAngle
         this.effort = follow(this.effort, pushing ? 1 : 0, 5, delta)
 
         // Looks into the turn; at rest, somewhere for a moment, then elsewhere
@@ -136,37 +90,58 @@ export class BikeRider
         const cycle = Math.max(0, idle - 5) % 11
         this.stretch = follow(this.stretch, idle > 5 && cycle < 1.8 ? 1 : 0, 4, delta)
 
-        this.ride.updateWorldMatrix(true, true)
-        const breath = Math.sin(this.time * 2) * 0.014 * stand
-        const { Spine, Chest, Neck, Head, L_Thigh, L_Shin, L_Foot } = this.bones
+        this.body.updateWorldMatrix(true, true)
+        this.m.copy(this.model.matrixWorld).invert()
 
-        this.turn(Spine, 0, 0, 1, breath + this.stretch * 0.1 - this.effort * 0.07 * (1 - stand))
-        this.turn(Chest, 1, 0, 0, - this.lean * 0.55)
-        this.turn(Chest, 0, 1, 0, this.look * 0.15)
-        this.turn(Neck, 0, 1, 0, this.look * 0.35)
-        this.turn(Head, 0, 1, 0, this.look * 0.5)
-        this.turn(Head, 0, 0, 1, this.stretch * 0.28 + this.effort * 0.07 * (1 - stand))
-        this.turn(Head, 1, 0, 0, - this.lean * 0.4)
+        const { person, p } = this
+        const { hips, chest, head } = person.bones
+        const breath = Math.sin(this.time * 2) * 0.014 * stand
+        const left = this.place(this.pedals.L, p[0]), right = this.place(this.pedals.R, p[1])
+        const push = THREE.MathUtils.clamp((left.y - right.y) * 1.6, - 1, 1)     // -1 = left leg down .. 1 = right leg down
+
+        // Body
+        const bend = 0.27 + this.effort * 0.08 * (1 - stand) - this.stretch * 0.12 - stand * 0.05
+        hips.position.set(SADDLE.x / SIZE + stand * 0.05, SADDLE.y / SIZE - stand * 0.045, stand * - 0.02)
+        hips.rotation.set(push * 0.05 * (1 - stand), 0, - bend * 0.3)
+        chest.rotation.set(- this.lean * 0.55, this.look * 0.12, - bend * 0.7 + breath)
+        head.rotation.set(- this.lean * 0.4 - push * 0.05 * (1 - stand), this.look * 0.95, bend + this.stretch * 0.16 - this.effort * 0.04 * (1 - stand), 'YXZ')
+        blink(person.bones, this.time)
 
         // Hands on the bar
-        for(const { grip, upper, fore, hand, offset } of this.hands)
-            this.reach(upper, fore, hand, grip.localToWorld(new THREE.Vector3().copy(offset)))
-
-        // Foot on the ground: the bike leans, the ground does not
-        if(stand > 0.002)
+        for(const [ side, sign ] of [ [ 'L', - 1 ], [ 'R', 1 ] ])
         {
-            const pedalling = [ L_Thigh, L_Shin, L_Foot ].map((bone) => bone.quaternion.clone())
-            const flat = L_Foot.getWorldQuaternion(new THREE.Quaternion())
-            const point = this.foot.clone()
-            point.z = this.foot.z
-            point.applyAxisAngle(new THREE.Vector3(0, 0, 1), this.body.rotation.z).add(this.body.position)
-            this.body.parent.localToWorld(point)
-            const forward = new THREE.Vector3(1, 0, 0).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()))
+            const grip = this.place(this.grips[side], p[2])
+            grip.x -= 0.035
+            grip.y += 0.045
+            person.arm(side, p[3].copy(grip), this.hint.set(0.1, 1, - sign * 0.7))
+            person.orient(person.bones[`hand${side}`], this.q.setFromAxisAngle(Z, 0.9))
+        }
 
-            this.reach(L_Thigh, L_Shin, L_Foot, point, forward)
-            L_Foot.quaternion.copy(L_Shin.getWorldQuaternion(this.q).invert().multiply(flat))
-            ;[ L_Thigh, L_Shin, L_Foot ].forEach((bone, i) => bone.quaternion.copy(pedalling[i].slerp(bone.quaternion, stand)))
-            L_Thigh.updateMatrixWorld(true)
+        // Feet on the pedals, the left one on the ground when stopped
+        for(const [ side, sign, pedal ] of [ [ 'L', - 1, left ], [ 'R', 1, right ] ])
+        {
+            const foot = p[3].copy(pedal)
+            foot.x -= 0.045
+            foot.y += person.ankle + 0.012
+            foot.z = sign * Math.max(0.12, Math.abs(pedal.z))
+            let pitch = - 0.12 + THREE.MathUtils.clamp((pedal.x - (left.x + right.x) / 2) * 0.9, - 0.25, 0.25)
+
+            if(sign < 0 && stand > 0.002)
+            {
+                // The bike leans, the ground does not
+                const down = p[2].set(- 0.1, person.ankle * SIZE * this.body.scale.y, - 0.34)
+                down.applyAxisAngle(Z, this.body.rotation.z)
+                down.x += this.body.position.x
+                down.y += this.body.position.y
+                this.body.parent.localToWorld(down).applyMatrix4(this.m)
+                foot.lerp(down, stand)
+                pitch *= 1 - stand
+            }
+            person.leg(side, foot, this.hint.set(- 1, - 0.3, - sign * 0.12))
+            this.q.setFromAxisAngle(Z, pitch)
+            if(sign < 0 && stand > 0.002)
+                this.q.premultiply(this.q2.setFromAxisAngle(X, - this.lean * stand))
+            person.orient(person.bones[`foot${side}`], this.q)
         }
     }
 }
