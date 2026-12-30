@@ -10,3 +10,8 @@ __pycache__/
 *.pyc
 pdf/out/
 pdf/_page.html
+
+# The original character drawings stay on this computer
+scripts/characters/drawing/
+scripts/characters/drawing.png
+scripts/characters/faces.png

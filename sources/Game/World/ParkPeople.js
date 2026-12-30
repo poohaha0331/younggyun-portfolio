@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
+import { smooth } from './Rig.js'
+import { Person, STRIDE } from './Person.js'
 
-// Park people: three walkers strolling around the lake path (they step aside when the bike comes, glance at it,
-// and stop now and then to look at the lake),
-// and three people sitting on benches (they follow their bench if it gets pushed).
-// Models come from static/people/people.glb (the user's Blender models, copied by scripts/extract_models.py; walkers play their own walk clip)
+// Park people: three walkers strolling around the lake path (they stop to look at the lake, stretch,
+// wave at the bike when it comes by and step aside when it gets too close),
+// and three people sitting on benches (two friends chatting, one dozing off; they follow their bench if it gets pushed).
+// Models: static/people/people.glb (made by scripts/characters/build.js), moved by Person.js
 
 const RING = { x: 0, z: - 15, radius: 31, walkable: 1.5 }   // lake path: centre radius 31, paved from 28.7 to 33.3 (scripts/build_map.py)
 const BENCH_SEAT = { y: - 0.1, z: - 0.1 }                  // bench local seat point (before the bench scale)
@@ -18,8 +20,11 @@ const shortestAngle = (from, to) =>
     return delta
 }
 
-const WORLD_UP = new THREE.Vector3(0, 1, 0)
 const random = (min, max) => min + Math.random() * (max - min)
+const follow = (value, target, rate, delta) => value + (target - value) * Math.min(1, rate * delta)
+
+const FORWARD = new THREE.Vector3(1, 0, 0)                  // where the models look
+const SITTING = { x: 0.58, seat: 0.065 }                     // hips, from the seat point: near the front edge, the short legs hang over it
 
 export class ParkPeople
 {
@@ -30,11 +35,8 @@ export class ParkPeople
         this.world = world                  // game.world is not assigned yet while the world is being built
 
         this.bikePosition = new THREE.Vector3()
-        this.parentQuaternion = new THREE.Quaternion()
-        this.headTurn = new THREE.Quaternion()
-        this.clipQuaternion = new THREE.Quaternion()
-        this.clipVector = new THREE.Vector3()
         this.axis = new THREE.Vector3()
+        this.time = 0
 
         this.setWalkers()
         this.setSitters()
@@ -48,58 +50,20 @@ export class ParkPeople
     setWalkers()
     {
         this.walkers = []
-        const clips = this.game.resources.peopleModel?.animations ?? []
-
-        // The user's walkers come with their own walk clip (in place, facing +x here); the game only moves them along the path
         const create = (name, angle, direction, pace, lane) =>
         {
             const model = this.models[name]
             if(!model)
                 return
-            const info = model.userData ?? {}
 
             const walker = {}
             walker.group = new THREE.Group()
-            walker.body = model.clone()
-            walker.group.add(walker.body)
+            walker.group.add(model)
+            walker.person = new Person(model)
+            walker.phase = Math.random()                             // not all in step
+            walker.clock = random(0, 10)
 
-            // Walk clip: named in the model (extras), or found from the character tag (C03 / C06 / C07)
-            let clip = clips.find((item) => item.name === info.walkClip)
-            if(!clip)
-            {
-                let tag = null
-                walker.body.traverse((child) => { const match = !tag && child.name.match(/^(C\d\d)Bottom$/); if(match) tag = match[1] })
-                clip = tag ? clips.find((item) => item.name === `Walk_${tag}`) : null
-            }
-            if(!clip)
-                console.warn(`ParkPeople: no walk clip for ${name}`, info, clips.map((item) => item.name))
-
-            // The clip is played by hand: each track drives the node of the same name in this walker
-            walker.tracks = []
-            walker.time = 0
-            walker.duration = 1
-            if(clip)
-            {
-                const nodes = {}
-                walker.body.traverse((child) => { nodes[child.name] = child })
-                for(const track of clip.tracks)
-                {
-                    const dot = track.name.lastIndexOf('.')
-                    const node = nodes[track.name.slice(0, dot)]
-                    const property = track.name.slice(dot + 1)
-                    if(!node || (property !== 'quaternion' && property !== 'position' && property !== 'scale'))
-                        continue
-                    walker.tracks.push({ node, property, interpolant: track.createInterpolant(), standing: this.getStandingValue(track, property) })
-                }
-                if(walker.tracks.length === 0)
-                    console.warn(`ParkPeople: walk clip ${clip.name} matches no node of ${name}`, clip.tracks.map((track) => track.name))
-                walker.duration = clip.duration
-                walker.time = Math.random() * clip.duration          // not all in step
-            }
-
-            // pace: a little faster / slower than the clip; the clip plays at the same rate, so the feet don't slide
-            walker.pace = pace
-            walker.speed = (info.walkSpeed ?? 1.1) * pace
+            walker.speed = 1.0 * pace
             walker.angle = angle
             walker.direction = direction
             walker.lane = lane
@@ -112,9 +76,10 @@ export class ParkPeople
             walker.move = 1                                          // 1 = walking, 0 = standing still (smoothed)
             walker.stopTurn = 0
             walker.headYaw = 0
-            walker.head = null
-            walker.body.traverse((child) => { if(!walker.head && child.name.match(/HeadPivot$/)) walker.head = child })
-            walker.headRest = walker.head ? walker.head.quaternion.clone() : null
+            walker.action = 'look'
+            walker.greeted = random(0, 6)                            // seconds before the next wave
+            walker.wave = 0
+            walker.stretch = 0
 
             this.game.scene.add(walker.group)
             this.walkers.push(walker)
@@ -126,37 +91,34 @@ export class ParkPeople
         create('walkerC', 5.4, 1, 1, 0.7)
     }
 
-    // Average pose of the walk clip: legs under the body, arms down = standing
-    getStandingValue(track, property)
-    {
-        const size = track.getValueSize()
-        const count = track.times.length
-        const values = track.values
-        const result = new Array(size).fill(0)
-        for(let i = 0; i < count; i++)
-        {
-            let sign = 1
-            if(property === 'quaternion')
-            {
-                let dot = 0
-                for(let k = 0; k < 4; k++) dot += values[k] * values[i * 4 + k]
-                sign = dot < 0 ? - 1 : 1
-            }
-            for(let k = 0; k < size; k++)
-                result[k] += values[i * size + k] * sign / count
-        }
-        return property === 'quaternion' ? new THREE.Quaternion(...result).normalize() : new THREE.Vector3(...result)
-    }
-
     updateStroll(walker, delta, bikeDistance)
     {
         walker.timer -= delta
-        if(walker.state === 'walk')
+        walker.greeted -= delta
+
+        // The bike comes by: stop, turn to it and wave - once in a while, and not when it is about to run into them
+        if(walker.state !== 'greet' && walker.greeted <= 0 && bikeDistance < 9 && bikeDistance > 4)
+        {
+            walker.state = 'greet'
+            walker.timer = random(2.4, 3.2)
+            walker.greeted = random(25, 45)
+        }
+
+        if(walker.state === 'greet')
+        {
+            if(walker.timer <= 0 || bikeDistance < 2.6)
+            {
+                walker.state = 'walk'
+                walker.timer = random(14, 32)
+            }
+        }
+        else if(walker.state === 'walk')
         {
             if(walker.timer <= 0 && bikeDistance > 7)
             {
                 walker.state = 'stop'
-                walker.timer = random(5, 10)
+                walker.timer = random(6, 11)
+                walker.action = Math.random() < 0.4 ? 'stretch' : 'look'
                 walker.stopTurn = Math.random() < 0.75 ? random(0.75, 1) : random(0, 0.3)       // mostly towards the lake
             }
         }
@@ -170,12 +132,9 @@ export class ParkPeople
             walker.move = 0
     }
 
-    // Turn the head towards the bike when it passes, otherwise look ahead (or slowly around while standing)
+    // The head turns towards the bike when it passes, otherwise ahead (or here and there while standing)
     updateHead(walker, delta, x, z, bikeDistance)
     {
-        if(!walker.head)
-            return
-
         let target = 0
         if(bikeDistance < 9)
         {
@@ -186,17 +145,10 @@ export class ParkPeople
         }
         else if(walker.state === 'stop')
         {
-            target = Math.sin(walker.timer * 0.9) * 0.4
+            target = Math.sin(Math.floor(walker.timer * 0.6) * 78.233) * 0.6    // looks somewhere for a moment, then elsewhere
         }
         walker.headYaw += (target - walker.headYaw) * Math.min(1, delta * 4)
 
-        // Rotation around the world's up axis, written in the head's parent space
-        const parent = walker.head.parent
-        parent.updateWorldMatrix(true, false)
-        parent.getWorldQuaternion(this.parentQuaternion)
-        this.axis.copy(WORLD_UP).applyQuaternion(this.parentQuaternion.invert())
-        this.headTurn.setFromAxisAngle(this.axis.normalize(), walker.headYaw)
-        walker.head.quaternion.premultiply(this.headTurn)
     }
 
     setSitters()
@@ -229,16 +181,24 @@ export class ParkPeople
             if(!bench)
                 return
 
-            // The model keeps its own transform (turned / scaled onto its seat point); the group follows the bench
             const mesh = new THREE.Group()
-            mesh.add(this.models[name].clone())
+            const sitter = { name, mesh, bench, seatX, yaw: 0, pitch: 0, wave: 0, doze: 0, swing: 0, greeted: random(0, 5), phase: random(0, 10) }
+            sitter.person = new Person(this.models[name])
+            mesh.add(this.models[name])
             this.game.scene.add(mesh)
-            this.sitters.push({ mesh, bench, seatX })
+            this.sitters.push(sitter)
+            return sitter
         }
 
-        // Two friends on the same bench: one reading, one on her phone
-        create('sitterA', 19.3, 4.3, - 0.5)
-        create('sitterB', 19.3, 4.3, 0.5)
+        // Two friends chatting on the same bench (seen from A, B is on the left: + = turned to the left)
+        const friendA = create('sitterA', 19.3, 4.3, - 0.5)
+        const friendB = create('sitterB', 19.3, 4.3, 0.5)
+        if(friendA && friendB)
+        {
+            friendA.friendSide = 1
+            friendB.friendSide = - 1
+        }
+        this.chat = { mode: 'talkA', timer: 3 }
 
         // Someone resting alone on the west bench
         if(this.models.sitterC)
@@ -296,36 +256,123 @@ export class ParkPeople
                 const lakeYaw = Math.atan2(- (RING.z - z), RING.x - x)
                 targetYaw += shortestAngle(targetYaw, lakeYaw) * walker.stopTurn
             }
+            else if(walker.state === 'greet')
+            {
+                targetYaw = Math.atan2(- (this.bikePosition.z - z), this.bikePosition.x - x)
+            }
             if(walker.yaw === null)
                 walker.yaw = targetYaw
             walker.yaw += shortestAngle(walker.yaw, targetYaw) * Math.min(1, delta * 3.5)
 
-            // Walk clip at the same rate as the movement, blended to the standing pose when stopping
-            if(walker.tracks.length)
-            {
-                walker.time = (walker.time + delta * walker.pace * hurry * walker.move) % walker.duration
-                for(const track of walker.tracks)
-                {
-                    const value = track.interpolant.evaluate(walker.time)
-                    if(track.property === 'quaternion')
-                        track.node.quaternion.copy(track.standing).slerp(this.clipQuaternion.set(value[0], value[1], value[2], value[3]).normalize(), walker.move)
-                    else
-                        track.node[track.property].copy(track.standing).lerp(this.clipVector.set(value[0], value[1], value[2]), walker.move)
-                }
-            }
-
             walker.group.position.set(x, 0, z)
             walker.group.rotation.y = walker.yaw
 
-            // No clip on the head: start from its rest pose, so that the turn does not add up
-            if(walker.head && !walker.tracks.some((track) => track.node === walker.head && track.property === 'quaternion'))
-                walker.head.quaternion.copy(walker.headRest)
             this.updateHead(walker, delta, x, z, bikeDistance)
+
+            // The steps follow the distance: the feet don't slide
+            walker.phase = (walker.phase + walker.speed * hurry * walker.move * delta / STRIDE) % 1
+            walker.clock += delta
+            walker.wave = follow(walker.wave, walker.state === 'greet' ? 1 : 0, 6, delta)
+            const stretching = walker.state === 'stop' && walker.action === 'stretch' && walker.timer > 1 && walker.timer < 4.2
+            walker.stretch = follow(walker.stretch, stretching ? 1 : 0, 2.6, delta)
+            walker.person.stand({ phase: walker.phase, move: walker.move, time: walker.clock, wave: walker.wave, stretch: walker.stretch, headYaw: walker.headYaw })
         }
     }
 
-    updateSitters()
+    // Who talks, who listens, or both enjoying the view
+    updateChat(delta)
     {
+        this.chat.timer -= delta
+        if(this.chat.timer > 0)
+            return
+        const modes = [ 'talkA', 'talkB', 'view' ].filter((mode) => mode !== this.chat.mode)
+        this.chat.mode = modes[Math.floor(Math.random() * modes.length)]
+        this.chat.timer = this.chat.mode === 'view' ? random(3, 6) : random(4, 8)
+    }
+
+    updateSitter(sitter, delta)
+    {
+        const time = this.time + sitter.phase
+        const chatting = sitter.friendSide !== undefined
+        const talking = chatting && this.chat.mode === (sitter.name === 'sitterA' ? 'talkA' : 'talkB')
+        const listening = chatting && this.chat.mode !== 'view' && ! talking
+
+        // Where to look
+        const position = sitter.mesh.position
+        const bikeX = this.bikePosition.x - position.x
+        const bikeZ = this.bikePosition.z - position.z
+        const bikeDistance = Math.hypot(bikeX, bikeZ)
+        this.axis.copy(FORWARD).applyQuaternion(sitter.mesh.quaternion)
+        const toBike = shortestAngle(Math.atan2(- this.axis.z, this.axis.x), Math.atan2(- bikeZ, bikeX))
+        const seesBike = bikeDistance < 9 && Math.abs(toBike) < 2
+
+        let yaw = Math.sin(Math.floor(time * 0.35) * 78.233) * 0.45
+        let pitch = Math.sin(time * 0.7) * 0.03
+        let sway = 0
+        if(seesBike)
+        {
+            yaw = THREE.MathUtils.clamp(toBike, - 1, 1)
+        }
+        else if(talking)
+        {
+            yaw = sitter.friendSide * (0.75 + Math.sin(time * 0.9) * 0.15)
+            pitch = Math.sin(time * 6.5) * 0.07 * Math.max(0, Math.sin(time * 1.3)) + Math.sin(time * 2.1) * 0.05
+            sway = Math.sin(time * 1.7) * 0.035
+        }
+        else if(listening)
+        {
+            yaw = sitter.friendSide * 0.7
+            pitch = - Math.pow(Math.max(0, Math.sin(time * 0.9)), 6) * (0.5 + 0.5 * Math.sin(time * 9)) * 0.22      // nods now and then
+        }
+
+        // Alone on the bench: gets sleepy, the head sinks and comes back up with a start
+        if(!chatting)
+        {
+            const cycle = (time % 26) / 26
+            const sleepy = seesBike ? 0 : smooth(0.35, 0.72, cycle) * (1 - smooth(0.75, 0.765, cycle))
+            sitter.doze = follow(sitter.doze, sleepy, sleepy < sitter.doze ? 9 : 3, delta)
+            yaw *= 1 - sitter.doze
+            pitch -= sitter.doze * (0.17 + Math.sin(time * 2.2) * 0.05)
+
+            sitter.greeted -= delta
+            if(bikeDistance < 8 && seesBike && sitter.greeted <= 0)
+            {
+                sitter.greeting = 2.6
+                sitter.greeted = random(25, 45)
+            }
+            sitter.greeting = Math.max(0, (sitter.greeting ?? 0) - delta)
+            sitter.wave = follow(sitter.wave, sitter.greeting > 0 ? 1 : 0, 6, delta)
+        }
+
+        sitter.yaw = follow(sitter.yaw, yaw, 4, delta)
+        sitter.pitch = follow(sitter.pitch, pitch, sitter.doze > 0.1 ? 6 : 14, delta)
+        const breath = Math.sin(time * 1.8)
+
+        // One of them swings her feet while they talk
+        sitter.swing = follow(sitter.swing, sitter.name === 'sitterB' && this.chat.mode !== 'view' ? 1 : 0, 2, delta)
+        const beat = time * 4
+        sitter.talk = follow(sitter.talk ?? 0, talking && Math.sin(time * 0.8) > - 0.4 ? 1 : 0, 5, delta)
+
+        sitter.person.sit({
+            time,
+            ...SITTING,
+            hands: [ 0.21, 0.10, 0.085 ],
+            feet: [ Math.sin(beat) * (0.25 + 0.75 * sitter.swing), Math.sin(beat + 2.6) * (0.25 + 0.75 * sitter.swing) ].map((v) => v * (1 - (sitter.doze ?? 0))),
+            headYaw: sitter.yaw,
+            headPitch: sitter.pitch,
+            headRoll: Math.sin(time * 1.1) * 0.05 + (sitter.doze ?? 0) * 0.1,
+            lean: sway - (sitter.doze ?? 0) * 0.06,
+            sway: sway * 0.6,
+            wave: sitter.wave,
+            doze: sitter.doze ?? 0,
+            gesture: sitter.talk,
+            breath,
+        })
+    }
+
+    updateSitters(delta)
+    {
+        this.updateChat(delta)
         for(const sitter of this.sitters)
         {
             const bench = sitter.bench
@@ -335,15 +382,17 @@ export class ParkPeople
             this.sitterOffset.set(sitter.seatX, BENCH_SEAT.y, BENCH_SEAT.z).multiply(bench.scale).applyQuaternion(bench.quaternion)
             sitter.mesh.position.copy(bench.position).add(this.sitterOffset)
             sitter.mesh.quaternion.copy(bench.quaternion).multiply(this.sitterTurn)
+            this.updateSitter(sitter, delta)
         }
     }
 
     update()
     {
         const delta = Math.min(this.game.ticker.delta, 1 / 20)
+        this.time += delta
         this.bikePosition.copy(this.game.physicalVehicle.position)
 
         this.updateWalkers(delta)
-        this.updateSitters()
+        this.updateSitters(delta)
     }
 }

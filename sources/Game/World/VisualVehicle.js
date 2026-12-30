@@ -1,3 +1,4 @@
+import { BikeRider } from './BikeRider.js'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Track } from '../Tracks.js'
@@ -19,6 +20,8 @@ const BIKE = {
     hip: { x: - 0.38, y: 1.62, z: 0.16 },
     thigh: 0.62,
     shin: 0.64,
+    scale: 0.76,                // sized for the small cartoon cyclist
+    lift: 0.12,                 // brings the tyres on the ground (the car physics hold the body lower)
 }
 
 export class VisualVehicle
@@ -153,6 +156,11 @@ export class VisualVehicle
                     action.play()
                     this.bike.rigged.mixer.update(0)
                 }
+                const rider = this.game.resources.peopleModel?.scene.getObjectByName('rider')
+                if(rider)
+                    this.game.materials.updateObject(rider)
+                this.bike.body.scale.setScalar(BIKE.scale)
+                this.bike.rider = new BikeRider(ride, bikeBody, rider)
             }
             this.bike.trackFront = new THREE.Vector3()
             this.bike.trackRear = new THREE.Vector3()
@@ -544,14 +552,14 @@ export class VisualVehicle
         const targetY = Math.min((frontY + rearY) / 2, - 0.9)
         const targetPitch = Math.atan2(frontY - rearY, BIKE.wheelX * 2)
         const follow = Math.min(1, 25 * delta)
-        this.bike.body.position.y += (targetY - this.bike.body.position.y) * follow
+        this.bike.body.position.y += (targetY + BIKE.lift - this.bike.body.position.y) * follow
         this.bike.pitch += (targetPitch - this.bike.pitch) * follow
 
         // Lean into the turns
         const speedFactor = clamp(physicalVehicle.speed / 8, 0, 1)
         const targetLean = - this.wheels.steering * 0.9 * speedFactor
         this.bike.lean += (targetLean - this.bike.lean) * Math.min(1, 8 * delta)
-        this.bike.body.rotation.set(this.bike.lean, 0, this.bike.pitch)
+        this.bike.body.rotation.set(this.bike.lean + (this.bike.rider?.lean ?? 0), 0, this.bike.pitch)
 
         // Handlebar / front wheel
         if(this.bike.rigged)
@@ -563,14 +571,25 @@ export class VisualVehicle
             const rollingRigged = !this.game.inputs.actions.get('brake').active || this.game.inputs.actions.get('forward').active || this.game.inputs.actions.get('backward').active
             if(rollingRigged)
             {
-                // wheelsRotation is for the physics wheel radius: convert to the model's wheel
-                const angle = wheelsRotation * physicalVehicle.wheels.settings.radius / rigged.wheelRadius
+                // Turns of the cranks per second: quick at once, a brisk pace at full speed (same on every screen refresh rate)
+                const speed = physicalVehicle.forwardSpeed
+                const turns = Math.sign(speed) * 1.35 * (1 - Math.exp(- Math.abs(speed) / 4)) * this.game.ticker.delta
+                const angle = turns * rigged.gearRatio * Math.PI * 2
                 if(rigged.frontWheel) rigged.frontWheel.rotation.x -= angle
                 if(rigged.rearWheel) rigged.rearWheel.rotation.x -= angle
 
-                // Pedals: one crank turn every `gearRatio` wheel turns, the clip is one crank turn
-                rigged.mixer.update(angle / rigged.gearRatio / (Math.PI * 2) * rigged.clipDuration)
+                // The clip is one turn, but backwards: played in reverse when going forward
+                rigged.mixer.update(- turns * rigged.clipDuration)
             }
+
+            const actions = this.game.inputs.actions
+            this.bike.rider?.update({
+                delta: this.game.ticker.delta,
+                speed: physicalVehicle.speed,
+                steering: this.wheels.steering,
+                pushing: actions.get('forward').active || actions.get('backward').active,
+                grounded: physicalWheels.filter((wheel) => wheel.inContact).length > 2 && this.parts.chassis.matrixWorld.elements[5] > 0.94,
+            })
         }
         else if(this.bike.front)
             this.bike.front.rotation.y = this.wheels.steering * BIKE.steerAmount
