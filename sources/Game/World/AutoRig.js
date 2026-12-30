@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu'
  *
  * bones:   [ name, parent name or null, [ x, y, z ] ]  pivots in model space
  * weights: (x, y, z, part) => { boneName: weight }     part = { min, max } of the connected piece the point belongs to
+ * warp:    optional (point) => changes the point before anything else (e.g. to straighten a crooked back)
  * bake:    optional matrix applied to the model first (e.g. to turn it towards +x)
  */
 export const smooth = (from, to, value) =>
@@ -103,7 +104,7 @@ export const splitParts = (mesh, choose) =>
 
 export class AutoRig
 {
-    constructor(source, { bones, weights, bake = null })
+    constructor(source, { bones, weights, bake = null, warp = null })
     {
         this.bones = bones
         this.pieces = []
@@ -122,6 +123,16 @@ export class AutoRig
                 matrix.premultiply(bake)
 
             const geometry = mesh.geometry.clone().applyMatrix4(matrix)
+            if(warp)
+            {
+                const position = geometry.attributes.position
+                const point = new THREE.Vector3()
+                for(let i = 0; i < position.count; i++)
+                {
+                    warp(point.fromBufferAttribute(position, i))
+                    position.setXYZ(i, point.x, point.y, point.z)
+                }
+            }
             this.setWeights(geometry, weights)
             geometry.computeBoundingSphere()
             this.pieces.push({ geometry, material: mesh.material, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, name: mesh.name })

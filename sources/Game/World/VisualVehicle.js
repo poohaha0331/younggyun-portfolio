@@ -566,15 +566,15 @@ export class VisualVehicle
             const rollingRigged = !this.game.inputs.actions.get('brake').active || this.game.inputs.actions.get('forward').active || this.game.inputs.actions.get('backward').active
             if(rollingRigged)
             {
-                // wheelsRotation is for the physics wheel radius: convert to the model's wheel
-                const angle = wheelsRotation * physicalVehicle.wheels.settings.radius / rigged.wheelRadius
+                // Turns of the cranks per second: quick at once, a brisk pace at full speed (same on every screen refresh rate)
+                const speed = physicalVehicle.forwardSpeed
+                const turns = Math.sign(speed) * 1.35 * (1 - Math.exp(- Math.abs(speed) / 4)) * this.game.ticker.delta
+                const angle = turns * rigged.gearRatio * Math.PI * 2
                 if(rigged.frontWheel) rigged.frontWheel.rotation.x -= angle
                 if(rigged.rearWheel) rigged.rearWheel.rotation.x -= angle
 
-                // Pedals: one crank turn every `gearRatio` wheel turns, the clip is one crank turn
-                // (a lighter gear at low speed, so that the legs are seen working)
-                const gear = rigged.gearRatio * clamp(0.5 + Math.abs(physicalVehicle.speed) / 24, 0.5, 1)
-                rigged.mixer.update(angle / gear / (Math.PI * 2) * rigged.clipDuration)
+                // The clip is one turn, but backwards: played in reverse when going forward
+                rigged.mixer.update(- turns * rigged.clipDuration)
             }
 
             const actions = this.game.inputs.actions

@@ -28,6 +28,17 @@ const FORWARD = new THREE.Vector3(1, 0, 0)
 const UP = new THREE.Vector3(0, 1, 0)
 const SIDE = new THREE.Vector3(0, 0, 1)
 
+// The models stand and sit with their weight on one side: everything above the waist drifts sideways.
+// y, z: the waist. roll: turns the shoulders level. shear: brings the head above the waist. head: [ yaw, roll ] so that the face looks ahead
+const POSTURES = {
+    walkerA: { y: 1.247, z: 0.083, roll: 0.07, shear: 0.165, head: [ 0.25, 0 ] },
+    walkerB: { y: 1.234, z: 0.049, roll: 0.12, shear: 0.06, head: [ 0.1, 0 ], shin: [ 'RLowerLeg', 1.13 ] },
+    walkerC: { y: 1.195, z: 0.066, roll: 0.19, shear: 0.0, head: [ 0.28, 0 ], shin: [ 'RLowerLeg', 1.2 ] },
+    sitterC: { y: 0.73, z: 0.124, roll: - 0.1, shear: - 0.095, head: [ 0, 0 ] },
+    sitterA: { y: 0.62, z: 0, shear: 0 },
+    sitterB: { y: 0.62, z: 0, shear: 0 },
+}
+
 // The two friends come in one piece: bones for the back, the head and the lower legs
 const SITTER_RIG = {
     bones: [
@@ -148,6 +159,7 @@ export class ParkPeople
             walker.body.traverse((child) => { if(!walker.head && child.name.match(/HeadPivot$/)) walker.head = child })
             walker.headRest = walker.head ? walker.head.quaternion.clone() : null
             this.setJoints(walker)
+            this.straighten(walker, name)
             walker.action = 'look'
             walker.greeted = random(0, 6)                            // seconds before the next wave
             walker.wave = 0
@@ -162,6 +174,47 @@ export class ParkPeople
         create('walkerA', 1.1, 1, 1.05, 0.7)
         create('walkerB', 3.7, - 1, 0.95, - 0.7)
         create('walkerC', 5.4, 1, 1, 0.7)
+    }
+
+    // Straightens the back: a node above the upper body that turns and slants everything in it around the waist
+    straighten(person, name)
+    {
+        const posture = POSTURES[name]
+        const top = person.joints.Top
+        if(!posture || !top)
+            return
+        const root = person.group ?? person.mesh
+        const matrix = new THREE.Matrix4().makeTranslation(0, posture.y, posture.z)
+            .multiply(new THREE.Matrix4().set(1, 0, 0, 0,  0, 1, 0, 0,  0, posture.shear, 1, 0,  0, 0, 0, 1))
+            .multiply(new THREE.Matrix4().makeRotationX(posture.roll))
+            .multiply(new THREE.Matrix4().makeTranslation(0, - posture.y, - posture.z))
+
+        // Written in the space of the parent of the upper body
+        root.updateMatrixWorld(true)
+        const parent = root.matrixWorld.clone().invert().multiply(top.parent.matrixWorld)
+        const node = new THREE.Object3D()
+        node.matrixAutoUpdate = false
+        node.matrix.copy(parent).invert().multiply(matrix).multiply(parent)
+        top.parent.add(node)
+        node.add(top)
+        person.posture = posture
+
+        // A trouser leg that ends too high above its shoe: longer from the knee down
+        const shin = person.joints[posture.shin?.[0]]
+        const shoe = shin?.children.find((child) => /Shoe/.test(child.name))
+        if(shin?.isMesh && shoe)
+        {
+            const direction = shoe.position.clone().normalize()
+            const point = new THREE.Vector3()
+            shin.geometry = shin.geometry.clone()
+            const position = shin.geometry.attributes.position
+            for(let i = 0; i < position.count; i++)
+            {
+                point.fromBufferAttribute(position, i)
+                point.addScaledVector(direction, Math.max(0, point.dot(direction)) * (posture.shin[1] - 1))
+                position.setXYZ(i, point.x, point.y, point.z)
+            }
+        }
     }
 
     // Joints of the characters built from separate limbs (names such as C03LUpperArm)
@@ -205,15 +258,20 @@ export class ParkPeople
         const stretch = walker.stretch
         const wave = walker.wave
 
-        this.turnJoint(walker, Top, FORWARD, shift * 0.045 + wave * 0.05)
+        this.turnJoint(walker, Top, FORWARD, shift * 0.018 + wave * 0.02)
         this.turnJoint(walker, Top, SIDE, breath * 0.012 * still + stretch * 0.13)
-        this.turnJoint(walker, HeadPivot, FORWARD, - shift * 0.05 + wave * Math.sin(time * 4) * 0.06)
+        this.turnJoint(walker, HeadPivot, FORWARD, walker.posture.head[1] - shift * 0.02 + wave * Math.sin(time * 4) * 0.04)
+        this.turnJoint(walker, HeadPivot, UP, walker.posture.head[0])
         this.turnJoint(walker, HeadPivot, SIDE, stretch * 0.25)
 
         // Arms: a little swing while standing; up and out to stretch; the right one up and moving to wave
+        // (the arms hang straight down whatever the shoulders do, a little away from the body)
         const idle = breath * 0.025 * still
+        const { roll } = walker.posture
+        this.turnJoint(walker, LUpperArm, FORWARD, - roll + 0.03)
+        this.turnJoint(walker, RUpperArm, FORWARD, - roll - 0.1)
         this.turnJoint(walker, LUpperArm, FORWARD, idle + stretch * 2.55)
-        this.turnJoint(walker, RUpperArm, FORWARD, - idle - Math.max(stretch * 2.55, wave * 2.25))
+        this.turnJoint(walker, RUpperArm, FORWARD, - idle - Math.max(stretch * 2.55, wave * 2.2))
         this.turnJoint(walker, LUpperArm, SIDE, shift * 0.06)
         this.turnJoint(walker, RUpperArm, SIDE, - shift * 0.06)
         this.turnJoint(walker, LLowerArm, FORWARD, stretch * 0.5)
@@ -360,10 +418,12 @@ export class ParkPeople
             }
             else
             {
-                sitter.body = new AutoRig(this.models[name], SITTER_RIG).create()
+                sitter.body = new AutoRig(this.models[name], { ...SITTER_RIG, warp: (point) => { point.z += POSTURES[name].shear * Math.max(0, point.y - POSTURES[name].y) } }).create()
                 sitter.bones = sitter.body.bones
             }
             mesh.add(sitter.body)
+            if(sitter.joints)
+                this.straighten(sitter, name)
             this.game.scene.add(mesh)
             this.sitters.push(sitter)
             return sitter
@@ -560,7 +620,8 @@ export class ParkPeople
             const { Top, HeadPivot, RUpperArm, RLowerArm } = sitter.joints
             this.turnJoint(sitter, Top, SIDE, breath * 0.012 - sitter.doze * 0.09)
             this.turnJoint(sitter, HeadPivot, SIDE, sitter.pitch)
-            this.turnJoint(sitter, HeadPivot, UP, sitter.yaw)
+            this.turnJoint(sitter, HeadPivot, FORWARD, sitter.posture.head[1])
+            this.turnJoint(sitter, HeadPivot, UP, sitter.yaw + sitter.posture.head[0])
             this.turnJoint(sitter, RUpperArm, SIDE, sitter.wave * 1.5)
             this.turnJoint(sitter, RUpperArm, FORWARD, - sitter.wave * 1.05)
             this.turnJoint(sitter, RLowerArm, SIDE, sitter.wave * 0.9)
