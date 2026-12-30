@@ -24,7 +24,7 @@ const random = (min, max) => min + Math.random() * (max - min)
 const follow = (value, target, rate, delta) => value + (target - value) * Math.min(1, rate * delta)
 
 const FORWARD = new THREE.Vector3(1, 0, 0)                  // where the models look
-const SITTING = { x: 0.6, seat: 0.09 }                     // hips, from the seat point: near the front edge, the short legs hang over it
+const SITTING = { x: 0.58, seat: 0.065 }                     // hips, from the seat point: near the front edge, the short legs hang over it
 
 export class ParkPeople
 {
@@ -63,7 +63,7 @@ export class ParkPeople
             walker.phase = Math.random()                             // not all in step
             walker.clock = random(0, 10)
 
-            walker.speed = 0.88 * pace
+            walker.speed = 1.0 * pace
             walker.angle = angle
             walker.direction = direction
             walker.lane = lane
@@ -332,7 +332,7 @@ export class ParkPeople
             const sleepy = seesBike ? 0 : smooth(0.35, 0.72, cycle) * (1 - smooth(0.75, 0.765, cycle))
             sitter.doze = follow(sitter.doze, sleepy, sleepy < sitter.doze ? 9 : 3, delta)
             yaw *= 1 - sitter.doze
-            pitch -= sitter.doze * (0.26 + Math.sin(time * 2.2) * 0.06)
+            pitch -= sitter.doze * (0.17 + Math.sin(time * 2.2) * 0.05)
 
             sitter.greeted -= delta
             if(bikeDistance < 8 && seesBike && sitter.greeted <= 0)
@@ -356,7 +356,7 @@ export class ParkPeople
         sitter.person.sit({
             time,
             ...SITTING,
-            hands: [ 0.22, 0.11, 0.11 ],
+            hands: [ 0.21, 0.10, 0.085 ],
             feet: [ Math.sin(beat) * (0.25 + 0.75 * sitter.swing), Math.sin(beat + 2.6) * (0.25 + 0.75 * sitter.swing) ].map((v) => v * (1 - (sitter.doze ?? 0))),
             headYaw: sitter.yaw,
             headPitch: sitter.pitch,

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { blink, prepare, smooth } from './Rig.js'
+import { blink, outline, prepare, smooth } from './Rig.js'
 
 const lerp = (a, b, t) => a + (b - a) * t
 
@@ -8,19 +8,19 @@ const Z = new THREE.Vector3(0, 0, 1)
 
 // Walk: short quick steps. How long a foot stays on the ground, and how far the body goes meanwhile
 const STANCE = 0.55
-const STEP = 0.32
-const ANKLE = 0.095                                              // above the sole
+const STEP = 0.42
+const ANKLE = 0.133                                              // above the sole
 export const STRIDE = STEP / STANCE                             // distance of a whole cycle (two steps)
 
 /**
- * One person of static/people/people.glb (scripts/characters/build.js): a skinned mesh with 17 bones.
+ * One person of static/people/people.glb (scripts/characters/build.js): skinned meshes sharing 19 bones.
  * Faces +x, the right side is +z, stands on y = 0. The feet and the hands are placed, the knees and elbows follow.
  */
 export class Person
 {
     constructor(model)
     {
-        this.root = prepare(model)
+        this.root = outline(prepare(model))
         this.bones = model.bones
         this.valid = [ 'hips', 'chest', 'head', 'handL', 'handR', 'footL', 'footR' ].every((name) => this.bones[name])
         if(!this.valid)
@@ -117,7 +117,7 @@ export class Person
 
         // Body: bounces on every step and sways over the standing leg
         hips.position.copy(hips.rest)
-        hips.position.y -= move * (0.022 + 0.014 * Math.cos(phase * Math.PI * 4)) + still * 0.004
+        hips.position.y -= move * (0.026 + 0.016 * Math.cos(phase * Math.PI * 4)) + still * 0.004
         hips.position.z += move * side * 0.012 + shift * 0.012
         hips.rotation.set(shift * 0.02 - move * side * 0.035, move * cycle * 0.10, - move * 0.04)
         chest.rotation.set(- shift * 0.03 + move * side * 0.02, - move * cycle * 0.18 + headYaw * 0.12, breath * 0.012 * still + stretch * 0.10)
@@ -158,8 +158,8 @@ export class Person
             const free = 1 - up
             const greeting = sign > 0 ? wave * (1 - stretch) : 0
             const beat = Math.sin(time * 11)
-            arm.rotation.set(- sign * (breath * 0.015 * still - move * 0.05 + greeting * (1.95 + beat * 0.16) + stretch * 2.0), 0, (way * 0.62 + 0.03) * free)
-            fore.rotation.set(- sign * (greeting * (0.12 + beat * 0.28) + stretch * 0.1), 0, (0.12 + move * (0.22 + way * 0.16)) * free)
+            arm.rotation.set(- sign * (breath * 0.015 * still - move * 0.05 + greeting * (2.2 + beat * 0.14) + stretch * 2.0), 0, (way * 0.62 + 0.03) * free)
+            fore.rotation.set(- sign * (greeting * (0.25 + beat * 0.3) + stretch * 0.1), 0, (0.12 + move * (0.22 + way * 0.16)) * free)
             hand.rotation.set(0, sign * greeting * 1.2, 0.1 * free)
         }
     }
@@ -182,7 +182,7 @@ export class Person
 
         for(const [ name, sign, swing ] of [ [ 'R', 1, feet[0] ], [ 'L', - 1, feet[1] ] ])
         {
-            this.leg(name, this.v[7].set(x + 0.245 + swing * 0.09, seat - 0.125 + swing * 0.05, sign * this.footZ), this.v[6].set(- 1, - 1, 0))
+            this.leg(name, this.v[7].set(x + 0.24 + swing * 0.11, seat - 0.185 + swing * 0.06, sign * this.footZ), this.v[6].set(- 1, - 1, 0))
             this.orient(this.bones[`foot${name}`], this.q[2].setFromAxisAngle(Z, - 0.08 + swing * 0.5))
 
             // Hands resting on the lap; the one talking moves hers
@@ -194,8 +194,8 @@ export class Person
             {
                 const beat = Math.sin(time * 11), [ , , a, b, c ] = this.q
                 const { armR, foreR, handR } = this.bones
-                armR.quaternion.slerp(a.setFromAxisAngle(X, - 1.95 - beat * 0.16), wave)
-                foreR.quaternion.slerp(b.setFromAxisAngle(X, - 0.12 - beat * 0.28), wave)
+                armR.quaternion.slerp(a.setFromAxisAngle(X, - 2.2 - beat * 0.14), wave)
+                foreR.quaternion.slerp(b.setFromAxisAngle(X, - 0.25 - beat * 0.3), wave)
                 handR.quaternion.slerp(c.setFromAxisAngle(this.v[5].set(0, 1, 0), 1.2), wave)
             }
         }

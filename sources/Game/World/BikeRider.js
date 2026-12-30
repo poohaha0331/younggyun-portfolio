@@ -8,7 +8,7 @@ const Z = new THREE.Vector3(0, 0, 1)
 
 // The cyclist, in the space of the bike: size of the character, place of its hips
 const SIZE = 1.38
-const SADDLE = { x: - 0.5, y: 1.385 }
+const SADDLE = { x: - 0.5, y: 1.36 }
 
 /**
  * The cartoon cyclist (static/people/people.glb, 'rider') on the bicycle:
@@ -111,8 +111,8 @@ export class BikeRider
         for(const [ side, sign ] of [ [ 'L', - 1 ], [ 'R', 1 ] ])
         {
             const grip = this.place(this.grips[side], p[2])
-            grip.x -= 0.035
-            grip.y += 0.045
+            grip.x -= 0.06
+            grip.y += 0.05
             person.arm(side, p[3].copy(grip), this.hint.set(0.1, 1, - sign * 0.7))
             person.orient(person.bones[`hand${side}`], this.q.setFromAxisAngle(Z, 0.9))
         }

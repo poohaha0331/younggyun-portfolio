@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
+import { normalLocal, positionLocal, vec3 } from 'three/tsl'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 
 export const smooth = (from, to, value) =>
 {
@@ -33,8 +35,33 @@ export const prepare = (root) =>
     return root
 }
 
+// Thin dark line around a character, as in the drawings: the same shape, slightly bigger, seen from inside
+let ink = null
+export const outline = (root) =>
+{
+    if(! ink)
+    {
+        ink = new MeshDefaultMaterial({ colorNode: vec3(0.10, 0.055, 0.05), side: THREE.BackSide, hasCoreShadows: false, hasDropShadows: false, hasLightBounce: false })
+        ink.name = 'yg cartoon line'
+        ink.userData.prevent = true
+        ink.positionNode = positionLocal.add(normalLocal.mul(0.0042))
+    }
+    const meshes = []
+    root.traverse((child) => { if(child.isSkinnedMesh && ! /(Eyes|Inside)$/.test(child.name)) meshes.push(child) })
+    for(const mesh of meshes)
+    {
+        const line = new THREE.SkinnedMesh(mesh.geometry, ink)
+        line.name = `${mesh.name}Line`
+        line.boundingSphere = mesh.boundingSphere
+        line.castShadow = false
+        mesh.parent.add(line)
+        line.bind(mesh.skeleton, mesh.bindMatrix)
+    }
+    return root
+}
+
 // One more of the same (the geometry is shared)
-export const another = (source) => prepare(clone(source))
+export const another = (source) => outline(prepare(clone(source)))
 
 // Eyes shut for a moment every few seconds. shut: 1 = keeps them closed
 export const blink = (bones, time, shut = 0) =>

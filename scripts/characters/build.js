@@ -14,7 +14,7 @@ const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
 const L = (a, b, t) => a + (b - a) * t
 const mixHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()
 
-/** All the colours in one tiny picture, 4 x 4 pixels each */
+/** All the colours in one tiny picture, 8 x 8 pixels each */
 class Palette
 {
     constructor() { this.list = [] }
@@ -27,9 +27,9 @@ class Palette
     texture()
     {
         const canvas = document.createElement('canvas')
-        canvas.width = canvas.height = 64
+        canvas.width = canvas.height = 128
         const context = canvas.getContext('2d')
-        this.list.forEach((hex, i) => { context.fillStyle = hex; context.fillRect(i % 16 * 4, Math.floor(i / 16) * 4, 4, 4) })
+        this.list.forEach((hex, i) => { context.fillStyle = hex; context.fillRect(i % 16 * 8, Math.floor(i / 16) * 8, 8, 8) })
         const texture = new THREE.CanvasTexture(canvas)
         texture.colorSpace = THREE.SRGBColorSpace
         texture.flipY = false
@@ -47,12 +47,28 @@ class Builder
         this.palette = palette
         this.bones = bones
         this.w = { [bones[0][0]]: 1 }                            // weights of what is being made: { bone: weight } or (u, v, point) => weights
-        this.position = []; this.normal = []; this.uv = []; this.joints = []; this.weights = []; this.index = []
+        this.uvs = null                                          // (u, v, point) => place in the picture of the faces
+        this.parts = {}
+        this.part('Body')
+    }
+
+    // Body: plain colours, Head: with the drawn face, Eyes: drawn eyes on small sheets
+    part(name)
+    {
+        this.parts[name] ??= { position: [], normal: [], uv: [], joints: [], weights: [], index: [] }
+        Object.assign(this, this.parts[name])
+        this.current = name
     }
 
     // Surface f(u, v) => point, one colour or (u, v) => colour for each face. Wrapped by matrix m
     surf(f, nu, nv, hex, m = null, w = this.w)
     {
+        // Lighter for phones: a quarter fewer steps each way where the shape is one colour or a picture
+        if(this.detail && this.current !== 'Inside' && typeof hex === 'string')
+        {
+            nu = nu >= 12 ? Math.round(nu * this.detail / 4) * 4 : Math.max(6, Math.ceil(nu * this.detail / 2) * 2)
+            nv = Math.max(4, Math.round(nv * this.detail))
+        }
         const e = 1e-3, P = [], N = []
         for(let j = 0; j <= nv; j++)
             for(let i = 0; i <= nu; i++)
@@ -64,6 +80,7 @@ class Builder
         // Outwards: from the sign of the volume it encloses
         const center = V(0, 0, 0)
         for(const p of P) center.addScaledVector(p, 1 / P.length)
+        N.forEach((n, i) => { if(! (n.lengthSq() > 0.5)) n.copy(P[i]).sub(center).normalize() })
         let volume = 0
         for(let j = 0; j < nv; j++)
             for(let i = 0; i < nu; i++)
@@ -73,7 +90,9 @@ class Builder
                 const part = c1.dot(a.clone().sub(center)) + c2.dot(d.clone().sub(center))
                 volume += c1.dot(N[k]) >= 0 ? part : - part
             }
-        if(volume < 0) N.forEach((n) => n.negate())
+        // Open shapes (this.open) have no volume: away from the middle
+        if(this.open) volume = N.reduce((sum, n, i) => sum + (Number.isFinite(n.x) ? n.dot(P[i].clone().sub(center)) : 0), 0)
+        if(this.current === 'Eyes' ? N.reduce((sum, n) => sum + (n.x || 0), 0) * (this.behind ? - 1 : 1) < 0 : volume < 0) N.forEach((n) => n.negate())
 
         const cache = new Map()
         const put = (k, color) =>
@@ -82,7 +101,7 @@ class Builder
             if(cache.has(key)) return cache.get(key)
             const p = P[k].clone(), n = N[k].clone()
             if(m) { p.applyMatrix4(m); n.transformDirection(m) }
-            this.position.push(p.x, p.y, p.z); this.normal.push(n.x, n.y, n.z); this.uv.push(...this.palette.uv(color))
+            this.position.push(p.x, p.y, p.z); this.normal.push(n.x, n.y, n.z); this.uv.push(...(this.current === 'Body' || this.current === 'Inside' ? this.palette.uv(color) : this.uvs(k % (nu + 1) / nu, Math.floor(k / (nu + 1)) / nv, p)))
             const list = Object.entries(typeof w === 'function' ? w(k % (nu + 1) / nu, Math.floor(k / (nu + 1)) / nv, p) : w).filter((x) => x[1] > 0.004).sort((x, y) => y[1] - x[1]).slice(0, 4)
             const sum = list.reduce((s, x) => s + x[1], 0)
             for(let i = 0; i < 4; i++)
@@ -102,7 +121,8 @@ class Builder
                 const color = typeof hex === 'string' ? hex : hex((i + 0.5) / nu, (j + 0.5) / nv)
                 const face = P[b].clone().sub(P[a]).cross(P[c].clone().sub(P[a])).add(P[d].clone().sub(P[b]).cross(P[c].clone().sub(P[b])))
                 const front = face.dot(N[a].clone().add(N[d])) >= 0
-                for(const t of front ? [ [ a, b, c ], [ b, d, c ] ] : [ [ a, c, b ], [ b, c, d ] ])
+                const both = [ [ a, b, c ], [ b, d, c ], [ a, c, b ], [ b, c, d ] ]
+                for(const t of this.open ? both : front ? both.slice(0, 2) : both.slice(2))
                     if(P[t[0]].distanceToSquared(P[t[1]]) > 1e-12 && P[t[1]].distanceToSquared(P[t[2]]) > 1e-12 && P[t[0]].distanceToSquared(P[t[2]]) > 1e-12)
                         this.index.push(...t.map((k) => put(k, color)))
             }
@@ -121,13 +141,12 @@ class Builder
     }
 
     // Smooth tube through points, round ends. hex and w: value or (t: 0..1 along) => value
-    limb(points, radii, hex, { m = null, seg = 10, n = 0, w = null } = {})
+    limb(points, radii, hex, { m = null, seg = 10, n = 0, w = null, cap = 0.18 } = {})
     {
         const curve = new THREE.CatmullRomCurve3(points.map((p) => p.isVector3 ? p : V(...p)), false, 'centripetal')
         const steps = n || points.length * 5
         const frames = curve.computeFrenetFrames(steps, false)
         const radius = (t) => { const x = Math.min(0.9999, Math.max(0, t)) * (radii.length - 1), i = Math.floor(x), k = x - i; return L(radii[i], radii[i + 1], k * k * (3 - 2 * k)) }
-        const cap = 0.18
         const along = (v) => Math.min(1, Math.max(0, (v - cap) / (1 - 2 * cap)))
         this.surf((u, v) =>
         {
@@ -155,15 +174,8 @@ class Builder
             typeof hex === 'string' ? hex : (u, v) => { const a = - u * 2 * PI; return hex(a < - PI ? a + 2 * PI : a, at(0, v)) }, m)
     }
 
-    build(name, material)
+    build(name, materials)
     {
-        const geometry = new THREE.BufferGeometry()
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3))
-        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3))
-        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2))
-        geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.joints, 4))
-        geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.weights, 4))
-        geometry.setIndex(this.index)
         const root = new THREE.Group()
         root.name = name
         const bones = {}, pivots = {}
@@ -177,219 +189,459 @@ class Builder
             ;(parent ? bones[parent] : root).add(bones[bone])
         }
         root.updateMatrixWorld(true)
-        const mesh = new THREE.SkinnedMesh(geometry, material)
-        mesh.name = `${name}Body`
-        root.add(mesh)
-        mesh.bind(new THREE.Skeleton(this.bones.map(([ bone ]) => bones[bone])), new THREE.Matrix4())
+        const skeleton = new THREE.Skeleton(this.bones.map(([ bone ]) => bones[bone]))
+        for(const [ part, data ] of Object.entries(this.parts))
+        {
+            const geometry = new THREE.BufferGeometry()
+            geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.position, 3))
+            geometry.setAttribute('normal', new THREE.Float32BufferAttribute(data.normal, 3))
+            geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2))
+            geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.joints, 4))
+            geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.weights, 4))
+            geometry.setIndex(data.index)
+            const mesh = new THREE.SkinnedMesh(geometry, part === 'Body' || part === 'Inside' ? materials.plain : materials.face)
+            mesh.name = `${name}${part}`
+            root.add(mesh)
+            mesh.bind(skeleton, new THREE.Matrix4())
+        }
         return root
     }
 }
 
 /* ---------------------------------------------------------------- people */
 
+// After the user's own drawings (scripts/characters/drawing): the hair, clothes and shoes are cut out of them by clothes.py
+// and laid on simple 3D shapes with the same outlines. n: place of this person in drawing.png
 const PEOPLE = {
-    walkerA: { skin: '#f6c29b', hair: '#bd5a2e', top: '#5c8a56', trim: '#47703f', pants: '#6f93bd', shoe: '#8a5238', cut: 'pony', neck: 'turtle' },
-    walkerB: { skin: '#fbcfa8', hair: '#523829', top: '#f3e6ca', trim: '#dfcca8', pants: '#4a6488', shoe: '#f7efe0', cut: 'short', neck: 'hood' },
-    walkerC: { skin: '#b17249', hair: '#38271f', top: '#d9735c', trim: '#b95c48', pants: '#d6b88d', shoe: '#5f9490', cut: 'bun', neck: 'open', shirt: '#fdf3de' },
-    sitterA: { skin: '#f9c9a2', hair: '#3f2e2a', top: '#eeb24a', stripe: '#fbe6af', trim: '#d9982f', pants: '#7d7a4c', shoe: '#6a5a44', cut: 'bob', neck: 'round', glasses: '#4a352c' },
-    sitterB: { skin: '#fbd3b0', hair: '#f0c670', top: '#a886c4', trim: '#8f6cab', pants: '#5d5870', shoe: '#c4626a', cut: 'long', neck: 'round', band: '#8f6cab' },
-    sitterC: { skin: '#f7c39b', hair: '#c2beb7', top: '#45796d', trim: '#356056', pants: '#7e746c', shoe: '#5f4a40', cut: 'short', neck: 'open', shirt: '#fdf3de', old: true },
-    // The cyclist has longer legs and arms: they reach the pedals and the handlebar
-    rider: { skin: '#fbcfa8', hair: '#5a3626', top: '#3f74b8', trim: '#2f5b96', pants: '#3f485f', shoe: '#f1ebdd', cut: 'bowl', neck: 'round', thigh: 0.4, shin: 0.4, arm: 0.215, fore: 0.215 },
+    // The boy. Longer legs and arms: they reach the pedals and the handlebar
+    rider: { n: 0, skin: '#ffe9dc', hair: [ '#5f4c46', '#957c72' ], cut: 'boy', top: 'sweater', bottom: 'jogger', upper: '#f6efdf', tab: '#ffc933', long: 1.72, reach: 1.42 },
+    walkerA: { n: 1, skin: '#ffe9dd', hair: [ '#4a5a8c', '#7f93c4' ], cut: 'girl', top: 'sweater', bottom: 'cargo', upper: '#ececf0', tab: '#8d8d96', rings: true },
+    walkerB: { n: 2, skin: '#ffe5d3', hair: [ '#5f4c46', '#957c72' ], cut: 'beanie', top: 'tee', bottom: 'shorts', upper: '#ececf0', tab: '#8d8d96' },
+    walkerC: { n: 3, skin: '#c98d66', hair: [ '#33231f', '#5a3d32' ], cut: 'bun', top: 'sweater', bottom: 'jogger', upper: '#fbf5ea', tab: '#7fc4b8', rings: true },
+    sitterA: { n: 4, skin: '#ffe3cf', hair: [ '#33282b', '#5c4a4e' ], cut: 'girl', glasses: '#5a463c', top: 'sweater', bottom: 'cargo', upper: '#ececf0', tab: '#8d8d96' },
+    sitterB: { n: 5, skin: '#ffe9dc', hair: [ '#b98440', '#f0c77a' ], cut: 'long', band: '#9b7cc4', top: 'sweater', bottom: 'cargo', upper: '#fdf3f4', tab: '#f19aa5' },
+    sitterC: { n: 6, skin: '#fcdcc6', hair: [ '#8f8b90', '#cbc7ca' ], cut: 'boy', old: true, top: 'sweater', bottom: 'jogger', upper: '#f0e7da', tab: '#b08a68' },
 }
 
-const HEAD = [ 0.39, 0.37, 0.41 ], HAND = 0.074, SHOE = [ 0.145, 0.082, 0.098 ]
-const TORSO = [ [ 0.30, 0.02, 0.02 ], [ 0.31, 0.15, 0.17 ], [ 0.36, 0.19, 0.215 ], [ 0.47, 0.185, 0.215 ], [ 0.6, 0.165, 0.2 ], [ 0.72, 0.135, 0.17 ], [ 0.79, 0.09, 0.12 ], [ 0.82, 0.03, 0.03 ] ]
+// From the drawings to 3D: size of a pixel, middle of the picture, line of the ground
+const PX = 0.0011, MID = 500, GROUND = 1521
+const up = (y) => (GROUND - y) * PX
+const picture = (x, y) => [ x / 2048, y / 2048 ]
 
-function person(palette, name, o)
+// The head is made in its own size and scaled; origin = its middle
+const HEAD = { x: 0.215, y: 0.262, z: 0.232, at: [ 0.005, 1.266, 0 ], scale: 0.8 }
+const EYE_Y = - 0.074
+
+// The head: round, full cheeks, soft chin. t = height, -1..1
+const girth = (t) => Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), t > 0 ? 2.1 : 2.8)), 1 / (t > 0 ? 2.05 : 2.25)) * (t < 0 ? 1 + 0.03 * sm(0, - 0.45, t) - 0.13 * sm(- 0.45, - 1, t) : 1)
+const facePoint = (yaw, polar, k = 1) => { const t = Math.cos(polar), w = girth(t); return V(Math.cos(yaw) * HEAD.x * w * k, t * HEAD.y * k, Math.sin(yaw) * HEAD.z * w * k) }
+// Front of the head at a height and a place sideways
+const front = (y, z, lift = 0) =>
 {
-    const hipY = 0.44, hipZ = 0.095, thigh = o.thigh ?? 0.175, shin = o.shin ?? 0.17, ankleY = hipY - thigh - shin
-    const arm = o.arm ?? 0.15, fore = o.fore ?? 0.15, shoulder = [ 0, 0.71, 0.155 ]
-    const down = V(0, - Math.cos(0.36), Math.sin(0.36))         // the arms hang a little away from the body
-    const head = V(0.02, 1.18, 0)
-    const bones = [ [ 'hips', null, [ 0, 0.42, 0 ] ], [ 'chest', 'hips', [ 0, 0.5, 0 ] ], [ 'head', 'chest', [ 0, 0.83, 0 ] ] ]
-    const eye = [ 0.47, - 0.13 ]
+    const w = girth(y / HEAD.y), side = Math.min(0.999, Math.abs(z) / (HEAD.z * w))
+    const p = V(HEAD.x * w * Math.sqrt(1 - side * side), y, z)
+    return p.addScaledVector(V(p.x / HEAD.x ** 2, p.y / HEAD.y ** 2, p.z / HEAD.z ** 2).normalize(), lift)
+}
+
+// A row of a piece at t (0 top .. 1 bottom): [ outer x, y, inner x, y, sag ]
+const rowsOf = (rows) =>
+{
+    const at = [ 0 ], middle = (r) => [ (r[0] + r[2]) / 2, (r[1] + r[3]) / 2 ]
+    for(let i = 1; i < rows.length; i++) { const p = middle(rows[i - 1]), q = middle(rows[i]); at.push(at[i - 1] + Math.hypot(q[0] - p[0], q[1] - p[1])) }
+    const total = at.at(- 1)
+    return (t) =>
+    {
+        const d = Math.min(0.99999, Math.max(0, t)) * total
+        let i = 0
+        while(i < rows.length - 2 && at[i + 1] < d) i++
+        const f = (d - at[i]) / (at[i + 1] - at[i])
+        return [ 0, 1, 2, 3, 4 ].map((k) => L(rows[i][k] ?? 0, rows[i + 1][k] ?? 0, f))
+    }
+}
+
+function person(palette, name, o, pieces)
+{
+    const hipY = up(1010), hipZ = 0.098, kneeY = up(1165), footY = up(1400)
+    const shoulder = V(0, up(690), 0.158), wrist = V(0, up(1004), 0.226)
+    const stretch = o.long ?? 1, reachOut = o.reach ?? 1
+    const thigh = (hipY - kneeY) * stretch, shin = (kneeY - footY) * stretch, ankleY = hipY - thigh - shin
+    // Heights of the drawing on longer legs
+    const leg = (y) => y > hipY ? y : y > footY ? hipY - (hipY - y) * stretch : ankleY - (footY - y)
+    const head = V(...HEAD.at)
+    const bones = [ [ 'hips', null, [ 0, hipY, 0 ] ], [ 'chest', 'hips', [ 0, 0.7, 0 ] ], [ 'head', 'chest', [ 0, up(575), 0 ] ] ]
     const places = {}
     for(const [ s, side ] of [ [ - 1, 'L' ], [ 1, 'R' ] ])
     {
-        const a = V(shoulder[0], shoulder[1], s * shoulder[2]), d = V(0, down.y, s * down.z)
-        const e = a.clone().addScaledVector(d, arm), h = e.clone().addScaledVector(d, fore)
-        places[side] = { s, a, e, h, d }
+        const a = V(0, shoulder.y, s * shoulder.z), d = V(0, wrist.y - shoulder.y, s * (wrist.z - shoulder.z)), total = d.length() * reachOut
+        d.normalize()
+        const e = a.clone().addScaledVector(d, total / 2), h = a.clone().addScaledVector(d, total)
+        places[side] = { s, a, e, h, d, total }
         bones.push([ `arm${side}`, 'chest', a.toArray() ], [ `fore${side}`, `arm${side}`, e.toArray() ], [ `hand${side}`, `fore${side}`, h.toArray() ])
         bones.push([ `thigh${side}`, 'hips', [ 0, hipY, s * hipZ ] ], [ `shin${side}`, `thigh${side}`, [ 0, hipY - thigh, s * hipZ ] ], [ `foot${side}`, `shin${side}`, [ 0, ankleY, s * hipZ ] ])
-        for(const part of [ 'eye', 'lid' ]) bones.push([ `${part}${side}`, 'head', facePoint(s * eye[0], PI / 2 - eye[1], 0.95).add(head).toArray() ])
+        for(const part of [ 'eye', 'lid' ]) bones.push([ `${part}${side}`, 'head', front(EYE_Y, s * 0.131, - 0.012).multiplyScalar(HEAD.scale).add(head).toArray() ])
     }
     const b = new Builder(palette, bones)
+    b.detail = 0.75
+    const cloth = [ 1024 + o.n % 2 * 512, Math.floor(o.n / 2) * 256 ]
+    const armWeights = (k) => { const low = sm(0.36, 0.66, k), high = 0.45 * (1 - sm(- 0.16, 0.2, k)); return (side) => ({ chest: high, [`arm${side}`]: (1 - low) * (1 - high), [`fore${side}`]: low }) }
+    const legWeights = (y, side) => { const low = sm(hipY - thigh + 0.07, hipY - thigh - 0.07, y), high = 0.5 * (1 - sm(hipY + 0.02, hipY - 0.12, y)); return { hips: high, [`thigh${side}`]: (1 - low) * (1 - high), [`shin${side}`]: low } }
 
-    // Body
-    const top = TORSO.at(- 1)[0], bottom = TORSO[0][0], tall = top - bottom
-    b.w = (u, v, p) => { const c = sm(0.36, 0.58, p.y); return { hips: 1 - c, chest: c } }
-    b.lathe(TORSO, (angle, y) =>
+    /* Top: the outline of the drawing, a little flatter from the side; the picture in front and, mirrored, behind */
     {
-        const f = (y - bottom) / tall
-        if(o.neck === 'open' && Math.abs(angle) < 0.36) return o.shirt
-        if(f < 0.13) return o.trim
-        return o.stripe && Math.floor(f * 7) % 2 ? o.stripe : o.top
-    }, { seg: 34, sub: 4 })
-    b.w = { chest: 1 }
-    if(o.neck === 'turtle')
-        b.lathe([ [ top - 0.1 * tall, 0.075, 0.1 ], [ top - 0.05 * tall, 0.115, 0.145 ], [ top + 0.02 * tall, 0.115, 0.145 ], [ top + 0.05 * tall, 0.075, 0.1 ] ], o.trim, { seg: 24, sub: 3 })
-    if(o.neck === 'hood')
-    {
-        const [ y, rx, rz ] = TORSO.at(- 3)
-        b.limb([ [ rx * 0.95, y - 0.02 * tall, - rz * 0.5 ], [ rx * 0.1, y + 0.07 * tall, - rz * 1.02 ], [ - rx * 1.1, y + 0.04 * tall, 0 ], [ rx * 0.1, y + 0.07 * tall, rz * 1.02 ], [ rx * 0.95, y - 0.02 * tall, rz * 0.5 ] ], [ 0.03, 0.052, 0.075, 0.052, 0.03 ], o.trim)
-        for(const s of [ - 1, 1 ]) b.limb([ [ rx * 1.12, y - 0.03 * tall, s * 0.045 ], [ rx * 1.32, y - 0.2 * tall, s * 0.05 ] ], [ 0.009, 0.011 ], '#fffaf0', { seg: 6 })
+        const row = rowsOf(pieces[o.top]), sweater = o.top === 'sweater'
+        b.part('Head')
+        b.w = (u, v, p) => { const c = sm(0.56, 0.76, p.y); return { hips: 1 - c, chest: c } }
+        const ring = (a, v) =>
+        {
+            // The very ends turn inwards
+            const t = v < 0.06 ? 0 : v > 0.94 ? 1 : (v - 0.06) / 0.88, close = v < 0.06 ? L(0.86, 1, v / 0.06) : v > 0.94 ? L(1, 0.7, (v - 0.94) / 0.06) : 1
+            const [ x0, y0, , , sag ] = row(t), half = (MID - x0) * PX * close, c = Math.cos(a), s = Math.sin(a)
+            const flat = L(0.92, 0.80, sm(0, 0.12, t)) * L(1, 0.93, sm(0.6, 1, t))
+            const e = Math.pow(Math.pow(Math.abs(c), 2.35) + Math.pow(Math.abs(s), 2.35), - 1 / 2.35)
+            return V(c * half * flat * e, up(y0) + (v < 0.06 ? - 0.045 * (1 - v / 0.06) : v > 0.94 ? 0.012 * (v - 0.94) / 0.06 : 0) - sag * PX * (sag < 0 ? 0.4 * Math.abs(c) : c > 0 ? 0.95 * c : - 0.12 * c), s * half * e)
+        }
+        b.uvs = (u, v) => { const t = Math.min(1, Math.max(0, (v - 0.06) / 0.88)); return picture(cloth[0] + 3 + 250 * (0.5 - Math.sin(- u * 2 * PI) * 0.5 * L(0.86, 0.97, sm(0.1, 0.4, t))), cloth[1] + 2 + 252 * t) }
+        b.surf((u, v) => ring(- u * 2 * PI, v), 40, 26, 'cloth')
+        b.part('Body')
+        b.uvs = null
+        b.w = (u, v, p) => { const c = sm(up(600), up(560), p.y); return { chest: 1 - c, head: c } }
+        // Neck: darker under the chin, wider where it goes into the opening
+        b.surf((u, v) =>
+        {
+            const q = - u * 2 * PI, y = L(up(530), up(646), v), r = y > up(596) ? 0.05 : L(0.05, 0.094, Math.pow((up(596) - y) / (up(596) - up(646)), 1.6))
+            return V(- 0.004 + Math.cos(q) * r * 0.94, y, Math.sin(q) * r)
+        }, 20, 14, (u, v) => mixHex(o.skin, '#c9694f', 0.30 * (1 - sm(0.42, 0.56, v))))
+        // Collar: a thick knitted band round the opening
+        b.part('Head')
+        b.w = { chest: 1 }
+        const first = row(0), wide = (MID - first[0]) * PX - 0.004
+        b.uvs = (u, v) => { const s = Math.abs((u * 4) % 2 - 1); return picture(1920 + 2 + 124 * s, 1920 + o.n * 16 + 2 + 12 * Math.abs(v * 2 - 1)) }
+        b.surf((u, v) =>
+        {
+            const a = - u * 2 * PI, q = v * 2 * PI, c = Math.cos(a), z = Math.sin(a), e = Math.pow(Math.pow(Math.abs(c), 2.35) + Math.pow(Math.abs(z), 2.35), - 1 / 2.35)
+            const out = 0.0125 * Math.cos(q) - 0.007 * Math.sin(q), y = up(first[1]) + 0.010 + 0.019 * Math.sin(q) - first[4] * PX * (c > 0 ? 0.95 * c : - 0.12 * c)
+            return V(c * (wide * 0.92 * e + out), y, z * (wide * e + out))
+        }, 40, 10, 'cloth')
+        b.part('Body')
+        b.uvs = null
     }
 
-    for(const [ side, { s, a, e, h, d } ] of Object.entries(places))
+    /* Seat of the trousers: joins both legs under the hem of the top */
+    b.part('Head')
+    b.w = { hips: 1 }
+    b.uvs = () => picture(cloth[0] + 384 + 74, cloth[1] + 40)
+    b.surf((u, v) => { const q = u * 2 * PI, k = Math.max(0, Math.sin(v * PI)) ** 0.35; return V(Math.cos(q) * 0.098 * k, L(up(950), up(1066), v), Math.sin(q) * 0.155 * k) }, 24, 10, 'cloth')
+
+    for(const [ side, { s, a, d, h, total } ] of Object.entries(places))
     {
-        const T = `thigh${side}`, S = `shin${side}`, F = `foot${side}`, A = `arm${side}`, E = `fore${side}`, N = `hand${side}`
+        const plain = (weights) => { b.part('Body'); b.uvs = null; b.w = weights }
 
-        // Leg, turn-up, shoe
-        const hip = V(0, hipY, s * hipZ), knee = V(0, hipY - thigh, s * hipZ), ankle = V(0, ankleY, s * hipZ)
-        const half = thigh / (thigh + shin), soft = o.thigh ? 0.11 : 0.2
-        b.limb([ hip, knee, ankle ], [ 0.098, 0.09, 0.083 ], o.pants, { seg: 14, n: 14, w: (t) =>
+        /* Sleeve: round, along the drawn middle line */
         {
-            const low = sm(half - soft, half + soft, t), up = 0.45 * (1 - sm(0, 0.18, t))
-            return { hips: up, [T]: (1 - low) * (1 - up), [S]: low }
-        } })
-        b.w = { [S]: 1 }
-        b.limb([ ankle.clone().add(V(0, 0.034, 0)), ankle.clone().add(V(0, - 0.004, 0)) ], [ 0.092, 0.092 ], mixHex(o.pants, '#ffffff', 0.09), { seg: 14 })
-        const M = new THREE.Matrix4().makeTranslation(- 0.02, ankleY - 0.095, s * hipZ), [ sx, sy, sz ] = SHOE
-        b.w = { [F]: 1 }
-        b.ell([ sx * 0.32, sy * 0.95, 0 ], [ sx, sy, sz ], o.shoe, { m: M, seg: 18, shape: (p) => { p.y = Math.max(- sy * 0.72, p.y); p.y *= p.x > 0 ? 1 - 0.18 * p.x / sx : 1; return p } })
-        b.ell([ sx * 0.32, sy * 0.3, 0 ], [ sx, sy * 0.34, sz * 1.03 ], '#fff6e6', { m: M, seg: 18 })
+            const row = rowsOf(pieces[`${o.top} sleeve`]), tee = o.top === 'tee'
+            const place = (px, py) =>
+            {
+                // Along the arm (0 shoulder .. 1 wrist) and away from it
+                const p = V(0, up(py), (MID - px) * PX).sub(V(0, shoulder.y, shoulder.z)), along = V(0, wrist.y - shoulder.y, wrist.z - shoulder.z), l = along.length()
+                along.normalize()
+                const k = p.dot(along) / l, off = p.clone().addScaledVector(along, - p.dot(along))
+                return { k, off: off.z }
+            }
+            b.part('Head')
+            const at = (v) =>
+            {
+                const t = v < 0.06 ? 0 : v > 0.93 ? 1 : (v - 0.06) / 0.87, close = v < 0.06 ? v / 0.06 : v > 0.93 ? L(1, tee ? 0.8 : 0.55, (v - 0.93) / 0.07) : 1
+                const r = row(t), out = place(r[0], r[1]), inn = place(r[2], r[3])
+                return { out, inn, close, t }
+            }
+            b.w = (u, v) => { const q = at(v); return armWeights((q.out.k + q.inn.k) / 2)(side) }
+            b.uvs = (u, v) => { const t = at(v).t; return picture(cloth[0] + 256 + 2 + 124 * (0.5 - 0.5 * L(0.35, 0.97, sm(0.02, 0.4, t)) * Math.cos(u * 2 * PI)), cloth[1] + 2 + 252 * Math.max(t, 0.09)) }
+            b.surf((u, v) =>
+            {
+                const { out, inn, close } = at(v), c = Math.cos(u * 2 * PI), q = Math.sin(u * 2 * PI)      // c = 1 outside
+                const k = L(inn.k, out.k, (c + 1) / 2), half = Math.abs(out.off - inn.off) / 2, m = (out.off + inn.off) / 2 * (k < 0 ? 0.6 : 0.75)
+                const p = a.clone().addScaledVector(d, total * (k > 0 ? k : k / reachOut))
+                const across = V(0, - d.z * s, - d.y * s)                                      // away from the body
+                if(across.z * s < 0) across.negate()
+                return p.addScaledVector(across, m + c * half * close).add(V(q * half * 0.94 * close, 0, 0))
+            }, 20, 24, 'cloth')
+            if(tee)
+            {
+                plain((u, v, p) => armWeights((shoulder.y - p.y) / (shoulder.y - wrist.y))(side))
+                const point = (k) => a.clone().addScaledVector(d, total * k)
+                b.limb([ point(0.2), point(0.6), point(1.0) ], [ 0.036, 0.036, 0.028 ], o.skin, { seg: 12, n: 12, w: (t) => armWeights(L(0.2, 1, t))(side) })
+            }
+        }
+        // Small hand, fingers together, thumb in front
+        plain({ [`hand${side}`]: 1 })
+        const hand = (k, x = 0, z = 0) => h.clone().addScaledVector(d, k).add(V(x, 0, z))
+        b.limb([ hand(- 0.03), hand(0.012), hand(0.042, 0.004), hand(0.062, 0.008) ], [ 0.026, 0.034, 0.031, 0.02 ], o.skin, { seg: 12, n: 9 })
+        b.limb([ hand(0.0, 0.02, - s * 0.005), hand(0.022, 0.037, - s * 0.008), hand(0.04, 0.037, - s * 0.008) ], [ 0.013, 0.0135, 0.0105 ], o.skin, { seg: 8, n: 6 })
 
-        // Arm, cuff, hand with a thumb
-        const wrist = h.clone().addScaledVector(d, - 0.028)
-        const bend = arm / (arm + fore)
-        b.limb([ a, e, wrist ], [ 0.075, 0.068, 0.062 ], o.stripe ? (t) => Math.floor(t * 5) % 2 ? o.stripe : o.top : o.top, { seg: 12, n: 12, w: (t) =>
+        /* Trousers: from the outside round to the back the picture goes on, so the pocket sits on the side */
         {
-            const low = sm(bend - 0.2, bend + 0.24, t), up = 0.2 * (1 - sm(0, 0.16, t))
-            return { chest: up, [A]: (1 - low) * (1 - up), [E]: low }
-        } })
-        b.w = { [E]: 1 }
-        b.limb([ wrist.clone().addScaledVector(d, - 0.014), wrist ], [ 0.069, 0.069 ], o.trim, { seg: 12 })
-        b.w = { [N]: 1 }
-        const palm = h.clone().addScaledVector(d, HAND * 0.45)
-        b.ell(palm.toArray(), [ HAND, HAND * 1.08, HAND * 0.86 ], o.skin, { seg: 14 })
-        b.ell(palm.clone().add(V(HAND * 0.62, HAND * 0.35, - s * HAND * 0.3)).toArray(), [ HAND * 0.42, HAND * 0.5, HAND * 0.38 ], o.skin, { seg: 8 })
+            const row = rowsOf(pieces[o.bottom]), long = o.bottom === 'jogger', girl = o.bottom === 'cargo' ? 13 : 0, edge = girl ? 0.10 : 0.07
+            b.part('Head')
+            b.w = (u, v, p) => legWeights(p.y, side)
+            const t = (v) => v < 0.05 ? 0 : v > 0.95 ? 1 : (v - 0.05) / 0.9
+            b.uvs = (u, v) =>
+            {
+                // u: 0 front, 0.25 outside, 0.5 back, 0.75 inside
+                const x = u < 0.32 ? L(0.52, edge, u / 0.32) : u < 0.5 ? L(edge, 0.52, (u - 0.32) / 0.18) : u < 0.75 ? L(0.52, 1, (u - 0.5) / 0.25) : L(1, 0.52, (u - 0.75) / 0.25)
+                return picture(cloth[0] + 384 + 2 + 124 * x, cloth[1] + 2 + 245 * t(v))
+            }
+            b.surf((u, v) =>
+            {
+                const r = row(t(v)), y = up((r[1] + r[3]) / 2 + girl), close = v < 0.05 ? L(0.3, 1, v / 0.05) : v > 0.95 ? L(1, long ? 0.75 : 0.84, (v - 0.95) / 0.05) : 1
+                const z0 = (MID - r[0] - (girl ? - 10 : 0)) * PX, z1 = (MID - r[2] - (girl ? - 10 : 0)) * PX + 0.002, half = (z0 - z1) / 2 * close, middle = (z0 + z1) / 2, angle = u * 2 * PI
+                const c = Math.cos(angle), q = Math.sin(angle), e = Math.pow(Math.pow(Math.abs(c), 2.3) + Math.pow(Math.abs(q), 2.3), - 1 / 2.3)
+                return V(c * half * e * L(1.12, 1.0, t(v)), leg(y) + (v > 0.95 && ! long ? 0.02 * (v - 0.95) / 0.05 : 0), s * (middle + q * half * e))
+            }, 28, 26, 'cloth')
+            if(! long)
+            {
+                const from = up(o.bottom === 'cargo' ? 1095 : 1105)
+                plain((u, v, p) => legWeights(p.y, side))
+                b.limb([ V(0, leg(from), s * hipZ), V(0, leg(up(1210)), s * hipZ), V(0, leg(up(1300)), s * hipZ) ], [ 0.047, 0.047, 0.043 ], o.skin, { seg: 14, n: 14, w: (k) => legWeights(leg(L(from, up(1300), k)), side) })
+                b.w = { [`shin${side}`]: 1 }
+                b.limb([ V(0, leg(up(1262)), s * hipZ), V(0, leg(up(1300)), s * hipZ), V(0, leg(up(1350)), s * hipZ) ], [ 0.0485, 0.047, 0.046 ], '#fdfcfb', { seg: 16, n: 8 })
+                for(const y of [ 1262, 1288, 1302, 1316 ]) b.limb([ V(0, leg(up(y - 2)), s * hipZ), V(0, leg(up(y + 4)), s * hipZ) ], [ 0.0498, 0.0498 ], y === 1262 ? '#ffffff' : '#f1eff2', { seg: 16, n: 2, cap: 0.3 })
+            }
+            else
+            {
+                plain({ [`shin${side}`]: 1 })
+                b.limb([ V(0, ankleY + 0.095, s * hipZ), V(0, ankleY - 0.02, s * hipZ) ], [ 0.043, 0.044 ], o.skin, { seg: 12, n: 4 })
+            }
+        }
+
+        /* Trainer: the drawn front (tongue, laces, toe) over the top, a thick wavy sole; the toes point a little outwards */
+        {
+            const M = new THREE.Matrix4().makeRotationY(- s * 0.16).setPosition(0, ankleY - footY, s * (hipZ + 0.004))
+            const shoe = [ 1536 + o.n % 4 * 128, 1792 + Math.floor(o.n / 4) * 128 ]
+            // Length: heel -0.105 .. toe 0.2
+            const outline = (x) => { const k = (x + 0.108) / 0.312; return L(0.066, 0.094, sm(0.3, 0.8, k)) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(2 * k - 1), 3.4)), 0.45) }
+            const height = (x) => x < 0.0 ? L(0.205, 0.192, sm(- 0.1, 0, x)) : L(0.206, 0.070, sm(- 0.01, 0.150, x)) - 0.02 * sm(0.15, 0.2, x)
+            b.w = { [`foot${side}`]: 1 }
+            b.part('Head')
+            b.uvs = (u, v) =>
+            {
+                const x = L(- 0.012, 0.203, v), across = (1 + s * - Math.cos(u * PI) * s) / 2
+                return picture(shoe[0] + 3 + 122 * (1 - across), shoe[1] + 2 + 124 * Math.min(1, Math.pow(v, 0.92)))
+            }
+            const arch = (x, k, w = 1) => { const c = Math.cos(k * PI), q = Math.max(0, Math.sin(k * PI)); return V(x, 0.05 + (height(x) - 0.05) * Math.pow(q, 0.62), s * - c * - 1 * outline(x) * w * Math.pow(Math.abs(c), 0.12) * (x < 0.09 ? L(0.9 - 0.18 * q, 1, sm(0, 0.12, x)) : 1)) }
+            b.surf((u, v) => { const x = L(- 0.012, 0.2030, v); return arch(x, 1 - u) }, 22, 20, 'cloth', M)
+            plain({ [`foot${side}`]: 1 })
+            b.part('Inside')
+            b.open = true
+            b.surf((u, v) => { const x = L(- 0.108, 0.0, v * v * 0.5 + v * 0.5); return arch(x, 1 - u) }, 18, 9, (u, v) => Math.abs(u - 0.5) < 0.12 && v < 0.5 ? o.tab : (Math.abs(u - 0.5) > 0.27 && Math.abs(u - 0.5) < 0.40 && v > 0.25) ? o.tab : o.upper, M)
+            // Sides of the shoe
+            for(const e of [ 0, 1 ])
+                b.surf((u, v) => { const x = L(- 0.014, 0.150, v), k = u * L(0.27, 0.13, v); return arch(x, e ? 1 - k : k, 1.035).add(V(0, 0.003, 0)) }, 8, 14, (u, v) => Math.abs(u - 0.25 - v * 0.65) < 0.17 && v > 0.06 && v < 0.9 ? o.tab : o.upper, M)
+            b.open = false
+            b.part('Body')
+            b.ell([ - 0.028, 0.196, 0 ], [ 0.052, 0.013, 0.044 ], '#e9dfd2', { m: M, seg: 14 })
+            b.ell([ - 0.098, 0.195, 0 ], [ 0.010, 0.032, 0.016 ], o.tab, { m: M, seg: 10 })
+            // Soles: white and wavy, black under it and up over the toe
+            const layer = (y0, y1, grow, color, wave = 0) => b.surf((u, v) =>
+            {
+                const q = u * 2 * PI, k = (Math.cos(q) + 1) / 2, x = L(- 0.112 - grow * 0.3, 0.206 + grow * 0.4, k), w = (outline(L(- 0.1075, 0.2035, k)) + grow) * Math.sign(Math.sin(q))
+                const [ t, close ] = v < 0.18 ? [ 0, Math.sin(v / 0.18 * PI / 2) ] : v > 0.82 ? [ 1, Math.sin((1 - v) / 0.18 * PI / 2) ] : [ (v - 0.18) / 0.64, 1 ]
+                return V((x - 0.047) * L(0.2, 1, close) + 0.047, L(y0, y1, t) + wave * Math.sin(x * 62) * t + 0.022 * sm(0.13, 0.21, x) * t, w * close)
+            }, 36, 9, color, M)
+            layer(0.0, 0.016, 0.004, '#2f2d32')
+            layer(0.015, 0.058, 0.007, '#fffdf9', 0.004)
+            b.ell([ 0.186, 0.030, 0 ], [ 0.034, 0.028, 0.066 ], '#2f2d32', { m: M, seg: 16 })
+        }
     }
 
+    const m = new THREE.Matrix4().compose(head, new THREE.Quaternion(), V(HEAD.scale, HEAD.scale, HEAD.scale))
+    b.part('Body')
+    b.uvs = null
     b.w = { head: 1 }
-    face(b, o, new THREE.Matrix4().makeTranslation(...head.toArray()), eye)
+    hair(b, o, m, pieces[`${name} hair`])
+
+    // Face: the drawn cheeks, nose and mouth on the head, the drawn eyes on small sheets over it
+    const cell = [ o.n % 4 * 256, Math.floor(o.n / 4) * 256 ], eyeCell = [ o.n % 4 * 256, 512 + Math.floor(o.n / 4) * 208 ]
+    const inverse = m.clone().invert()
+    b.part('Head')
+    b.uvs = (u, v, p) =>
+    {
+        const q = p.clone().applyMatrix4(inverse), on = q.x > 0
+        const x = on ? Math.min(0.98, Math.max(0.02, (q.z + 0.25) / 0.5)) : 0.02, y = on ? Math.min(0.98, Math.max(0.02, (0.20 - q.y) / 0.5)) : 0.02
+        return picture(cell[0] + (1 - x) * 256, cell[1] + y * 256)
+    }
+    b.surf((u, v) => facePoint(- u * 2 * PI, v * PI), 40, 26, 'face', m)
+    for(const s of [ - 1, 1 ])                                                                    // ears
+    {
+        b.part('Head')
+        b.uvs = () => picture(cell[0] + 6, cell[1] + 6)
+        const M = m.clone().multiply(new THREE.Matrix4().makeRotationY(s * - 0.45).setPosition(0.0, - 0.115, s * 0.248))
+        b.ell([ 0, 0, 0 ], [ 0.030, 0.070, 0.056 ], 'face', { m: M, seg: 16 })
+        b.part('Body')
+        b.uvs = null
+        b.ell([ 0.019, - 0.004, s * 0.008 ], [ 0.016, 0.046, 0.033 ], mixHex(o.skin, '#ee8c78', 0.22), { m: M, seg: 12 })
+        if(o.rings)
+        {
+            const R = 0.024, r = 0.0065
+            b.surf((u, v) => { const q = u * 2 * PI, w = v * 2 * PI, k = R + r * Math.cos(w); return V(Math.cos(q) * k * 0.5 + 0.014, - 0.086 + Math.sin(q) * k, s * 0.012 + Math.cos(q) * k * 0.8) .add(V(0, 0, r * Math.sin(w))) }, 18, 6, '#cfd0d9', M)
+        }
+    }
+    for(const [ s, side ] of [ [ - 1, 'L' ], [ 1, 'R' ] ])
+    {
+        const w = 142 * 0.225 / 167, tall = w * 208 / 256
+        b.part('Eyes')
+        b.w = { [`eye${side}`]: 1 }
+        // The eye is drawn for the left side (right of the picture) and mirrored for the other
+        b.uvs = (u, v) => picture(eyeCell[0] + 1 + u * 254, eyeCell[1] + 1 + v * 206)
+        b.surf((u, v) => front(EYE_Y + (0.5 - v) * tall + 0.012, s * (0.054 + u * w), 0.0035), 12, 10, 'eye', m)
+        b.part('Body')
+        b.uvs = null
+        b.w = { [`lid${side}`]: 1 }
+        b.limb([ [ 0.072, - 0.004 ], [ 0.10, - 0.024 ], [ 0.138, - 0.028 ], [ 0.176, - 0.008 ], [ 0.194, 0.008 ] ].map(([ z, y ]) => front(EYE_Y + y, s * z, 0.003)), [ 0.003, 0.0062, 0.0072, 0.0062, 0.0025 ], '#3a2a2a', { m, seg: 6, n: 16 })
+    }
+    b.part('Body')
+    b.w = { head: 1 }
+    if(o.old)                                                                                     // moustache
+        for(const s of [ - 1, 1 ]) b.limb([ [ 0.004, - 0.150 ], [ 0.03, - 0.160 ], [ 0.062, - 0.156 ] ].map(([ z, y ]) => front(y, s * z, 0.006)), [ 0.010, 0.0135, 0.004 ], o.hair[1], { m, seg: 8, n: 8 })
+    if(o.glasses)
+    {
+        const R = 0.079, r = 0.0062
+        const rims = [ - 1, 1 ].map((s) =>
+        {
+            const c = front(EYE_Y + 0.003, s * 0.122, 0.022), n = V(c.x / HEAD.x ** 2, 0, c.z / HEAD.z ** 2).normalize(), y = V(0, 1, 0), z = n.clone().cross(y)
+            b.surf((u, v) => { const q = u * 2 * PI, w = v * 2 * PI, k = R + r * Math.cos(w); return c.clone().addScaledVector(y, Math.sin(q) * k).addScaledVector(z, Math.cos(q) * k).addScaledVector(n, r * Math.sin(w)) }, 30, 6, o.glasses, m)
+            return c
+        })
+        b.limb([ V(rims[0].x + 0.018, rims[0].y + 0.01, - 0.046), V(HEAD.x * 1.07, rims[0].y + 0.02, 0), V(rims[1].x + 0.018, rims[1].y + 0.01, 0.046) ], [ r, r, r ], o.glasses, { m, seg: 6 })
+        for(const s of [ - 1, 1 ]) b.limb([ V(rims[1].x - 0.05, rims[1].y + 0.012, s * 0.197), V(0.06, - 0.05, s * 0.247), V(0.0, - 0.045, s * 0.252) ], [ r, r, r * 0.8 ], o.glasses, { m, seg: 6 })
+    }
     return b
 }
 
-// The head: a soft box, a little fuller at the cheeks. yaw: 0 = front, + = right; polar: 0 = top
-function facePoint(yaw, polar, k = 1)
+/* Hair: in front the drawn hair on a sheet bent round the head, at the sides and behind locks with a drawn strand on each */
+const curve = (points) => (y) =>
 {
-    const q = Math.sin(polar), y = Math.cos(polar)
-    const w = 1 + 0.07 * sm(0.1, - 0.5, y) - 0.02 * sm(- 0.5, - 1, y)
-    const e = Math.pow(Math.pow(Math.abs(q), 2.35) + Math.pow(Math.abs(y), 2.35), - 1 / 2.35)
-    return V(Math.cos(yaw) * q * HEAD[0] * w * e * k, y * HEAD[1] * e * k, Math.sin(yaw) * q * HEAD[2] * w * e * k)
+    if(y <= points[0][0]) return points[0][1]
+    for(let i = 1; i < points.length; i++) if(y <= points[i][0]) return L(points[i - 1][1], points[i][1], sm(0, 1, (y - points[i - 1][0]) / (points[i][0] - points[i - 1][0])) * 0.5 + 0.5 * (y - points[i - 1][0]) / (points[i][0] - points[i - 1][0]))
+    return points.at(- 1)[1]
 }
-
-function face(b, o, m, eye)
+function hair(b, o, m, widths)
 {
-    const [ rx, ry, rz ] = HEAD
-    const on = (yaw, up) => facePoint(yaw, PI / 2 - up)
-    const normal = (yaw, up) => { const p = on(yaw, up); return V(p.x / rx / rx, p.y / ry / ry, p.z / rz / rz).normalize() }
-    const disc = (yaw, up, r, hex, lift = 0) =>
-    {
-        const n = normal(yaw, up), p = on(yaw, up).addScaledVector(n, lift)
-        const y = V(0, 1, 0).addScaledVector(n, - n.y).normalize()
-        b.ell([ 0, 0, 0 ], r, hex, { m: m.clone().multiply(new THREE.Matrix4().makeBasis(n, y, n.clone().cross(y)).setPosition(p)), seg: 14 })
-    }
-    const line = (points, r, hex) => b.limb(points.map(([ yaw, up ]) => on(yaw, up).addScaledVector(normal(yaw, up), r * 0.2)), [ r * 0.75, r, r * 0.75 ], hex, { m, seg: 6, n: 8 })
-    const dark = o.skin === PEOPLE.walkerC.skin
-    const blush = dark ? '#d0775a' : '#f9a08d', lips = dark ? '#6b3026' : '#a9493c', brow = mixHex(o.hair, '#000000', 0.3), ink = '#2e2220'
+    const [ dark, base ] = o.hair
+    let seed = 7 + o.n * 13
+    const random = (a, c) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (c - a) }
+    const boy = o.cut === 'boy', girl = o.cut === 'girl' || o.cut === 'long', bun = o.cut === 'bun', beanie = o.cut === 'beanie'
 
-    b.surf((u, v) => facePoint(- u * 2 * PI, v * PI), 32, 20, o.skin, m)
-    for(const [ s, side ] of [ [ - 1, 'L' ], [ 1, 'R' ] ])
+    // How far the sheet stands out in front, and how wide the hair is, by height
+    const deep = curve(bun ? [ [ - 0.35, 0.19 ], [ - 0.05, 0.228 ], [ 0.05, 0.238 ], [ 0.15, 0.225 ], [ 0.26, 0.13 ], [ 0.32, 0.03 ] ] : [ [ - 0.40, 0.13 ], [ - 0.2, 0.19 ], [ - 0.07, 0.229 ], [ 0.02, 0.241 ], [ 0.12, 0.260 ], [ 0.24, 0.260 ], [ 0.34, 0.215 ], [ 0.42, 0.115 ], [ 0.47, 0.0 ] ])
+    const wide = curve(bun ? [ [ - 0.35, 0.25 ], [ 0.1, 0.262 ], [ 0.2, 0.225 ], [ 0.32, 0.1 ] ] : boy ? [ [ - 0.4, 0.30 ], [ - 0.05, 0.35 ], [ 0.1, 0.365 ], [ 0.22, 0.34 ], [ 0.34, 0.265 ], [ 0.42, 0.18 ], [ 0.50, 0.1 ] ] : beanie ? [ [ - 0.4, 0.30 ], [ - 0.02, 0.36 ], [ 0.12, 0.37 ], [ 0.24, 0.32 ], [ 0.36, 0.23 ], [ 0.43, 0.14 ], [ 0.47, 0.06 ] ] : [ [ - 0.4, 0.37 ], [ - 0.2, 0.37 ], [ - 0.05, 0.36 ], [ 0.1, 0.335 ], [ 0.22, 0.29 ], [ 0.34, 0.215 ], [ 0.42, 0.13 ], [ 0.47, 0.06 ] ])
+    // Half the width of the drawn hair at a height
+    const across = (y) => { const k = Math.min(45.999, Math.max(0, (0.52 - y) / 0.02)), i = Math.floor(k); return L(widths[i], widths[i + 1], k - i) }
+    const sheet = (y, z) =>
     {
-        const [ y, e ] = [ s * eye[0], eye[1] ]
-        b.w = { [`eye${side}`]: 1 }
-        disc(y, e, [ 0.014, 0.085, 0.056 ], ink)
-        disc(y, e - 0.08, [ 0.015, 0.036, 0.038 ], '#6d4330', 0.0012)
-        disc(y - 0.05, e + 0.10, [ 0.010, 0.030, 0.024 ], '#ffffff', 0.012)
-        disc(y + 0.055, e - 0.11, [ 0.008, 0.014, 0.012 ], '#ffffff', 0.013)
-        b.w = { [`lid${side}`]: 1 }
-        line([ [ y - 0.15, e - 0.02 ], [ y, e - 0.10 ], [ y + 0.15, e - 0.02 ] ], 0.0115, ink)       // the eye when it is shut
-        b.w = { head: 1 }
-        line([ [ y + s * 0.10, e + 0.19 ], [ y + s * 0.17, e + 0.15 ], [ y + s * 0.23, e + 0.17 ] ], 0.0075, ink)
-        line([ [ y - s * 0.12, e + 0.47 ], [ y, e + 0.48 ], [ y + s * 0.13, e + 0.40 ] ], 0.010, brow)
-        disc(s * 0.80, - 0.38, [ 0.008, 0.034, 0.052 ], blush)
-        if(o.cut !== 'bob' && o.cut !== 'long') b.ell([ 0, - 0.06 * ry / 0.3, s * rz ], [ 0.045, 0.075, 0.0375 ], o.skin, { m, seg: 12 })
-        if(o.old) line([ [ s * 0.02, - 0.313 ], [ s * 0.15, - 0.342 ], [ s * 0.27, - 0.285 ] ], 0.0234, o.hair)
+        const r = Math.abs(z) / (beanie && y > 0.1 ? Math.max(0.02, across(y)) : wide(y)), x = r < 1 ? deep(y) * Math.pow(1 - Math.pow(r, 2.3), 0.62) : - Math.min(0.06, 0.30 * (r - 1))
+        return V(x, y, z)
     }
-    disc(0, - 0.29, [ 0.015, 0.012, 0.016 ], mixHex(o.skin, blush, 0.6))
-    line([ [ - 0.11, - 0.42 ], [ 0, - 0.475 ], [ 0.11, - 0.42 ] ], 0.0095, lips)
+    const at = [ o.n % 4 * 512, 1024 + Math.floor(o.n / 4) * 512 ]
+    b.part('Eyes')                                                                                // cut out, without the dark line of the 3D shapes: it has a drawn one
+    b.uvs = (u, v) => picture(at[0] + 1 + u * 510, at[1] + 1 + v * 510)
+    b.surf((u, v) => sheet(0.52 - v * 0.92, (0.5 - u) * 0.92), 44, 40, 'hair', m)
 
-    // Hair: a shell over the head that ends at the polar angle length(|yaw|, yaw). drop: hangs straight down below the widest point
-    const abs = (y) => Math.abs(Math.atan2(Math.sin(y), Math.cos(y)))
-    const shell = (length, { thick = 0.13, groove = 0, waves = 0, drop = false, scallop = 0, count = 9, seg = 64, rows = 18 } = {}) => b.surf((u, v) =>
+    // The volume of the hair behind the sheet
+    const point = (yaw, polar, k = 1) =>
     {
-        const y = - u * 2 * PI, w = abs(y)
-        let end = length(w, Math.atan2(Math.sin(y), Math.cos(y)))
-        if(scallop) end -= scallop * (1 - Math.pow(Math.abs(Math.sin(y * count / 2 + 0.4)), 0.7)) * (1 - sm(1.2, 1.6, w) * 0.6)
-        const edge = Math.sqrt(Math.max(0, 1 - Math.pow(v, 7))), q = v * end
-        const k = 1 + thick * edge * (1 + groove * Math.cos(y * waves)) - 0.03 * (1 - edge)
-        if(!drop || q <= PI / 2) return facePoint(y, q, k)
-        const p = facePoint(y, PI / 2, k), f = q - PI / 2, close = 1 - 0.1 * f * f
-        p.y -= f * ry * 1.05; p.x *= close; p.z *= close
-        return p
-    }, seg, rows, o.hair, m)
-    const fringe = 0.36 * PI * 1.02, size = rx / 0.36
-    const lock = (points, radii) => b.limb(points.map(([ y, q, k ]) => facePoint(y, q, k)), radii.map((r) => r * size), o.hair, { m, seg: 8 })
+        const y = 0.05 + 0.40 * Math.cos(polar) * (bun ? 0.66 : 1), c = Math.cos(yaw), w = bun ? 0.255 : wide(y) * 0.95, r = Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (y - 0.05) / (bun ? 0.27 : 0.41)), 2.2)))
+        const neck = y < - 0.06 && ! girl ? 1 - 0.56 * sm(- 0.04, - 0.26, y) * sm(0.6, - 0.3, c) : 1
+        return V(c * (c > 0 ? deep(y) * 0.93 : L(0.3, bun ? 0.25 : 0.325, sm(0, - 0.5, c)) * Math.max(0.12, r)) * k * neck, y, Math.sin(yaw) * Math.min(w, L(0.05, w, r)) * k * neck)
+    }
+    const fold = (yaw) => Math.atan2(Math.sin(yaw), Math.cos(yaw))
+    const end = (w) => L(0.86, L(1.72, boy || beanie || bun ? 2.45 : 2.5, sm(1.5, 2.4, w)), sm(0.75, 1.3, w))
+    b.part('Body')
+    b.uvs = null
+    b.part('Inside')
+    b.uvs = null
+    b.open = true
+    b.surf((u, v) => { const yaw = - u * 2 * PI; return point(yaw, v * end(Math.abs(fold(yaw))) * (girl ? 1 : 0.88) + 0.001, beanie && v < 0.55 ? 0.7 : 0.90) }, 40, 18, mixHex(dark, base, 0.25), m)
+    b.open = false
+    b.part('Body')
 
-    if(o.cut === 'short')
+    // points: [ yaw, polar, size ] or a point
+    const lock = (points, width, thick, rows = 12) =>
     {
-        shell((w, y) => L(fringe + 0.10 * Math.sin(y * 2.2 + 0.6), L(1.55, 2.15, sm(1.7, 2.6, w)), sm(0.75, 1.25, w)), { scallop: 0.16, count: 8, groove: 0.18, waves: 8 })
-        b.ell([ rx * 0.25, ry * 1.07, 0.05 * rz ], [ rx * 0.42, ry * 0.2, rz * 0.4 ], o.hair, { m, rot: [ 0.25, 0, 0.25 ] })
-    }
-    if(o.cut === 'bowl')
-    {
-        shell((w) => L(fringe + 0.10, L(1.72, 1.98, sm(1.6, 2.5, w)), sm(0.72, 1.3, w)), { thick: 0.20, groove: 0.018, waves: 26, seg: 78 })
-        lock([ [ 0, 0.02, 1.17 ], [ 0.5, 0.10, 1.29 ], [ 1.2, 0.2, 1.30 ] ], [ 0.025, 0.022, 0.008 ])
-    }
-    if(o.cut === 'pony')
-    {
-        shell((w, y) => L(fringe + 0.16 * Math.sin(y + 0.9), L(1.62, 2.1, sm(1.7, 2.6, w)), sm(0.8, 1.3, w)), { scallop: 0.09, count: 6, groove: 0.05, waves: 6 })
-        b.limb([ [ - rx * 0.5, ry * 1.0, 0 ], [ - rx * 0.80, ry * 1.32, 0 ], [ - rx * 1.28, ry * 1.18, 0 ], [ - rx * 1.52, ry * 0.55, 0 ], [ - rx * 1.45, - ry * 0.1, 0 ] ], [ 0.065, 0.115, 0.135, 0.10, 0.018 ].map((r) => r * size), o.hair, { m, seg: 12 })
-        b.ell([ - rx * 0.56, ry * 1.1, 0 ], [ rx * 0.24, ry * 0.09, rz * 0.24 ], '#ffd27a', { m, rot: [ 0, 0, 0.6 ] })
-        for(const s of [ - 1, 1 ]) b.limb([ [ rx * 0.42, ry * 0.25, s * rz * 0.98 ], [ rx * 0.42, - ry * 0.1, s * rz * 1.06 ], [ rx * 0.36, - ry * 0.42, s * rz * 0.99 ] ], [ 0.054, 0.054, 0.013 ], o.hair, { m })
-    }
-    if(o.cut === 'bun')
-    {
-        shell((w) => L(fringe * 0.86, L(1.6, 2.1, sm(1.7, 2.6, w)), sm(0.7, 1.4, w)), { groove: 0.12, waves: 14, thick: 0.11 })
-        b.ell([ - rx * 0.25, ry * 1.22, 0 ], [ rx * 0.46, ry * 0.4, rz * 0.42 ], o.hair, { m })
-        b.ell([ - rx * 0.22, ry * 1.0, 0 ], [ rx * 0.42, ry * 0.12, rz * 0.4 ], '#ffd27a', { m, rot: [ 0, 0, 0.18 ] })
-        for(const s of [ - 1, 1 ]) b.limb([ [ rx * 0.5, ry * 0.3, s * rz * 0.92 ], [ rx * 0.5, - ry * 0.05, s * rz * 1.04 ], [ rx * 0.42, - ry * 0.4, s * rz * 0.97 ] ], [ 0.033, 0.038, 0.011 ], o.hair, { m })
-    }
-    if(o.cut === 'bob')
-        shell((w) => L(fringe + 0.02, 2.3, sm(0.72, 0.98, w)), { drop: true, scallop: 0.07, count: 10, thick: 0.14, seg: 78 })
-    if(o.cut === 'long')
-    {
-        shell((w, y) => L(fringe - 0.05 + 0.22 * Math.sin(- y + 0.4), 2.95, sm(0.75, 1.02, w)), { drop: true, thick: 0.14, groove: 0.12, waves: 9, seg: 78, rows: 22 })
-        b.limb([ - 1.35, - 0.7, 0, 0.7, 1.35 ].map((q) => facePoint(PI / 2 * Math.sign(q), Math.abs(q), 1.17).add(V(rx * 0.12, 0, 0))), [ 0.03, 0.039, 0.039, 0.039, 0.03 ], o.band, { m, seg: 8, n: 22 })
-    }
-    if(o.glasses)
-    {
-        const R = 0.118, r = 0.0125, e = - 0.12
-        const rims = [ - 1, 1 ].map((s) =>
+        const path = new THREE.CatmullRomCurve3(points.map((p) => p.isVector3 ? p : point(...p)), false, 'centripetal')
+        const shape = (t) => Math.pow(Math.sin(Math.min(1, t * 1.9 + 0.25) * PI / 2), 0.9) * Math.pow(1 - Math.pow(t, 3), 0.85)
+        const frames = Array.from({ length: rows + 1 }, (_, i) =>
         {
-            const n = normal(s * eye[0], e), p = on(s * eye[0], e).addScaledVector(n, 0.03)
-            const y = V(0, 1, 0).addScaledVector(n, - n.y).normalize(), z = n.clone().cross(y)
-            b.surf((u, v) =>
-            {
-                const q = u * 2 * PI, w = v * 2 * PI, d = R + r * Math.cos(w)
-                return p.clone().addScaledVector(y, Math.sin(q) * d).addScaledVector(z, Math.cos(q) * d).addScaledVector(n, r * Math.sin(w))
-            }, 26, 6, o.glasses, m)
-            return p
+            const t = i / rows, p = path.getPoint(t), along = path.getTangent(t), out = V(p.x, (p.y - 0.05) * 0.6 + 0.02, p.z)
+            out.addScaledVector(along, - out.dot(along)).normalize()
+            return { p, out, side: along.clone().cross(out).normalize() }
         })
-        b.limb([ rims[0].clone().add(V(0.012, 0.01, R * 0.95)), V(rx * 1.06, rims[0].y + 0.02, 0), rims[1].clone().add(V(0.012, 0.01, - R * 0.95)) ], [ r, r, r ], o.glasses, { m, seg: 6 })
+        const shift = random(- 0.08, 0.08), flip = random(0, 1) > 0.5
+        b.part('Head')
+        b.uvs = (u, v) => { const x = u <= 0.5 ? (1 - Math.cos(u * 2 * PI)) / 2 : 0.4; return picture(1536 + o.n * 72 + 2 + 68 * (flip ? 1 - x : x), 1536 + 3 + 250 * Math.min(1, Math.max(0, v + shift * Math.sin(v * PI)))) }
+        b.surf((u, v) =>
+        {
+            const x = Math.min(rows - 1e-6, v * rows), i = Math.floor(x), k = x - i, A = frames[i], B = frames[i + 1], a = u * 2 * PI, s = Math.max(0.004, shape(v))
+            return A.p.clone().lerp(B.p, k).addScaledVector(A.side.clone().lerp(B.side, k), Math.cos(a) * width * s).addScaledVector(A.out.clone().lerp(B.out, k), (Math.sin(a) - 0.35 * Math.cos(a) ** 2) * thick * s)
+        }, 8, rows, 'hair', m)
+        b.part('Body')
+        b.uvs = null
     }
+
+    if(bun)
+    {
+        for(let i = 0; i < 20; i++)
+        {
+            const yaw = 0.75 + (i + 0.5) / 20 * (2 * PI - 1.5), w = Math.abs(fold(yaw)), e = end(w)
+            lock([ [ yaw, e, 0.93 ], [ yaw, e * 0.72, 1.02 ], [ yaw, e * 0.36, 1.03 ], [ yaw, 0.08, 1.0 ] ], 0.058, 0.017, 10)
+        }
+        for(let i = 0; i < 9; i++)
+        {
+            const q = i / 9 * 2 * PI, c = V(- 0.05, 0.365, 0)
+            lock([ c.clone().add(V(Math.cos(q) * 0.05, - 0.055, Math.sin(q) * 0.05)), c.clone().add(V(Math.cos(q + 0.4) * 0.092, 0.0, Math.sin(q + 0.4) * 0.092)), c.clone().add(V(Math.cos(q + 0.9) * 0.065, 0.07, Math.sin(q + 0.9) * 0.065)), c.clone().add(V(Math.cos(q + 1.4) * 0.01, 0.088, Math.sin(q + 1.4) * 0.01)) ], 0.04, 0.02, 9)
+        }
+        b.ell([ - 0.05, 0.365, 0 ], [ 0.082, 0.075, 0.082 ], base, { m, seg: 14 })
+        b.lathe([ [ 0.292, 0.062, 0.062 ], [ 0.302, 0.084, 0.084 ], [ 0.322, 0.082, 0.082 ], [ 0.33, 0.06, 0.06 ] ], '#ffd34f', { m: m.clone().multiply(new THREE.Matrix4().makeTranslation(- 0.05, 0, 0)), seg: 18, sub: 3 })
+        return
+    }
+
+    // From the side of the sheet round the back: long locks below, shorter ones over them with ends that stand out
+    const long = o.cut === 'long' ? 0.30 : 0
+    for(const [ count, layer ] of beanie ? [ [ 17, 0 ] ] : [ [ 19, 0 ], [ 16, 1 ], [ 12, 2 ] ])
+        for(let i = 0; i < count; i++)
+        {
+            const start = beanie ? 1.5 : layer ? 1.25 : 1.12, yaw = start + (i + 0.5) / count * (2 * PI - 2 * start) + random(- 0.05, 0.05), w = Math.abs(fold(yaw)), way = Math.sign(fold(yaw))
+            const turn = random(- 0.16, 0.16) + way * 0.10 * (1 - sm(1.2, 2.2, w)), from = beanie ? 1.3 : 0.10
+            const e = end(w) * [ random(0.96, 1.04), random(0.70, 0.80), random(0.44, 0.54) ][layer], size = [ 0.98, 1.05, 1.09 ][layer]
+            if(girl && layer < 2)
+            {
+                // Falls past the cheeks, the ends curl outwards
+                const q = point(yaw, 1.66, size), out = V(Math.cos(yaw), 0, Math.sin(yaw)), fall = (layer ? 0.17 : 0.30) * random(0.9, 1.1) + long
+                lock([ [ yaw, from, 1.02 ], [ yaw, 0.8, size + 0.01 ], q, q.clone().add(V(0, - fall * 0.5, 0)).addScaledVector(out, 0.004), q.clone().add(V(0, - fall * 0.86, 0)).addScaledVector(out, - 0.02), q.clone().add(V(0, - fall, 0)).addScaledVector(out, random(0.03, 0.075)).addScaledVector(V(- out.z, 0, out.x), random(- 0.05, 0.05)) ], layer ? 0.066 : 0.074, 0.021, 15)
+            }
+            else lock([ [ yaw, from, beanie ? 0.93 : 1.02 ], [ yaw, Math.max(from + 0.1, e * 0.42), size + 0.015 ], [ yaw + turn * 0.4, L(Math.max(from + 0.1, e * 0.42), e, 0.62), size + 0.01 ], [ yaw + turn, e, size + (boy || beanie ? random(0.04, 0.15) : 0.03) * (layer === 0 && w > 2.2 ? 0.2 : 1) ] ], [ 0.070, 0.066, 0.062 ][layer], 0.021)
+        }
+    if(! beanie) b.ell([ - 0.02, 0.443, 0 ], [ 0.10, 0.022, 0.10 ], base, { m, seg: 12 })
+    else
+    {
+        // The back of the knitted hat: its outline is that of the drawing, it starts a little in front of the edge of the drawn half
+        const knit = '#454347', groove = '#38363a', ribs = 46
+        const back = (u, h, k) =>
+        {
+            const a = L(- 0.20, PI + 0.20, u), c = Math.cos(a), q = Math.max(0, (h - 0.12) / 0.345), w = Math.max(0.004, across(Math.min(0.44, h)) * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (h - 0.40) / 0.075), 2))))
+            const round = Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), 0.9)
+            return V(- round * L(0.33, 0.02, Math.pow(q, 2.6)) * k, h, c * w * k)
+        }
+        const stripes = (u) => Math.floor(u * ribs * 2) % 2 ? knit : groove
+        b.part('Inside')
+        b.open = true
+        b.surf((u, v) => back(u, L(0.474, 0.10, Math.pow(v, 1.3)), 1.03), ribs * 2, 16, stripes, m)
+        b.surf((u, v) => { const t = v * PI; return back(u, L(0.225, 0.055, v), 1.045 + 0.05 * Math.pow(Math.sin(t), 0.5)) }, ribs * 2, 10, stripes, m)
+        b.open = false
+        b.part('Body')
+        b.uvs = null
+    }
+    if(o.band)
+        b.limb([ - 1.45, - 1.0, - 0.5, 0, 0.5, 1.0, 1.45 ].map((q) => { const y = 0.05 + 0.40 * Math.cos(q), p = V(0.07, y, Math.sign(q) * Math.max(0, across(y) - 0.012)); return p }), [ 0.022, 0.027, 0.029, 0.029, 0.029, 0.027, 0.022 ], o.band, { m, seg: 8, n: 26 })
 }
 
 /* ---------------------------------------------------------------- animals */
@@ -542,18 +794,23 @@ function animal(palette, kind)
     return b
 }
 
-export function buildCharacters(log = console.log)
+export async function buildCharacters(log = console.log, pictureUrl = './drawing.png', piecesUrl = './drawing.json')
 {
     const palette = new Palette()
-    const material = new THREE.MeshStandardMaterial({ name: 'yg cartoon', roughness: 1, metalness: 0 })
+    const plain = new THREE.MeshStandardMaterial({ name: 'yg cartoon', roughness: 1, metalness: 0 })
+    const faces = await new THREE.TextureLoader().loadAsync(pictureUrl)
+    const pieces = await (await fetch(piecesUrl)).json()
+    faces.colorSpace = THREE.SRGBColorSpace
+    faces.flipY = false
+    const face = new THREE.MeshStandardMaterial({ name: 'yg cartoon face', map: faces, roughness: 1, metalness: 0, alphaTest: 0.5 })
     const scene = new THREE.Scene()
-    const all = [ ...Object.entries(PEOPLE).map(([ name, o ]) => [ name, person(palette, name, o) ]), ...Object.keys(COATS).map((kind) => [ kind, animal(palette, kind) ]) ]
+    const all = [ ...Object.entries(PEOPLE).map(([ name, o ]) => [ name, person(palette, name, o, pieces) ]), ...Object.keys(COATS).map((kind) => [ kind, animal(palette, kind) ]) ]
     for(const [ name, builder ] of all)
     {
-        scene.add(builder.build(name, material))
-        log(`${name}: ${builder.position.length / 3} points, ${builder.index.length / 3} triangles, ${builder.bones.length} bones`)
+        scene.add(builder.build(name, { plain, face }))
+        log(`${name}: ${Object.entries(builder.parts).map(([ part, data ]) => `${part} ${data.index.length / 3}`).join(', ')} triangles, ${builder.bones.length} bones`)
     }
-    material.map = palette.texture()
+    plain.map = palette.texture()
     log(`${palette.list.length} colours`)
     return scene
 }
