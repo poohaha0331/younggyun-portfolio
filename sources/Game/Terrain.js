@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
+import growthPath from '../data/growthPath.js'
 import MeshGridMaterial, { MeshGridMaterialLine } from './Materials/MeshGridMaterial.js'
-import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { color, Fn, mix, positionWorld, sin, step, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
 
 export class Terrain
 {
@@ -9,7 +10,7 @@ export class Terrain
     {
         this.game = Game.getInstance()
 
-        // World enlarged for the lake park + race circuit (was 128 / 192)
+        // World enlarged for the lake park and the flower road (was 128 / 192)
         this.subdivision = 160
         this.size = 240
 
@@ -93,10 +94,23 @@ export class Terrain
             return position.div(this.size).add(0.5)
         })
 
+        // Growth path: 1 where it is winter, 0 elsewhere (also 0 in the whole park)
+        const winterNode = (position) => smoothstep(...growthPath.winter, position.x).mul(step(growthPath.z - 90, position.y))
+        this.winterNode = winterNode(positionWorld.xz)
+        this.grassShadeNode = mix(this.grassShadeUniform, 0.3, this.winterNode)
+
         this.terrainNode = Fn(([position]) =>
         {
             const textureUv = worldPositionToUvNode(position)
-            const data = texture(this.game.resources.terrainTexture, textureUv)
+            const data = texture(this.game.resources.terrainTexture, textureUv).toVar()
+
+            // Growth path: a place of its own, far south of the park. A straight paved road in the lawn
+            const place = step(growthPath.z - 90, position.y)
+            const beyond = position.x.sub(growthPath.to).max(position.x.negate().add(growthPath.from)).max(0)
+            const road = vec2(beyond, position.y.sub(growthPath.z)).length().add(sin(position.x.mul(0.7)).mul(0.2))
+            data.r.assign(mix(data.r, smoothstep(2.9, 3.4, road).oneMinus(), place))
+            data.g.assign(mix(data.g, smoothstep(3.2, 4.0, road), place))
+            data.b.assign(mix(data.b, 0, place))
 
             // Wheel tracks
             const groundDataColor = texture(
@@ -115,7 +129,10 @@ export class Terrain
             const baseColor = mix(this.dirtColorUniform, gradientColor.rgb, smoothstep(0.02, 0.2, terrainData.b)).toVar()
 
             // Grass
-            baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
+            // (on the growth path: summer, fall and winter side by side)
+            const position = positionWorld.xz
+            const lawn = mix(mix(color('#79ab47'), color('#c0a74c'), smoothstep(...growthPath.fall, position.x)), color('#e9eff4'), smoothstep(...growthPath.winter, position.x))
+            baseColor.assign(mix(baseColor, mix(this.grassColorUniform, lawn, step(growthPath.z - 90, position.y)), terrainData.g))
 
             return baseColor.rgb
         })

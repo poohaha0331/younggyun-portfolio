@@ -71,21 +71,15 @@ export default
         15
     ],
     [
-        'circuitFinish',
-        '참가상',
-        '레이스를 끝까지 완주해 보세요.',
+        'flowerRoad',
+        '꽃길만 걷자',
+        '<strong>꽃밭길</strong>을 지나 성장 산책길에 들어가 보세요.',
         1
     ],
     [
-        'circuitFinishFast',
-        '번개처럼 빠르게!',
-        '레이스를 <strong>30초</strong> 안에 완주해 보세요.',
-        1
-    ],
-    [
-        'circuitLeaderboard',
-        '일찍 일어난 새',
-        '순위표에 이름을 올려 보세요.',
+        'growthFinish',
+        '수료를 축하해요',
+        '<strong>성장 산책길</strong>을 끝까지 달려 보세요.',
         1
     ],
     [

@@ -425,8 +425,18 @@ export class Player
 
     respawn(respawnName = null, callback = null)
     {
+        // On the growth path: start of the path, or back to the park when a place of the park was chosen
+        const growthPath = this.game.world.growthPath
+        if(growthPath?.busy)
+            return
+        if(growthPath?.active && !respawnName)
+            respawnName = growthPath.startPlace
+
         this.game.overlay.show(() =>
         {
+            if(growthPath?.active && respawnName !== growthPath.startPlace)
+                growthPath.release()
+
             if(typeof callback === 'function')
                 callback()
 
@@ -589,7 +599,7 @@ export class Player
 
         // Sea achievement
         const distanceToCenter = this.position2.length()
-        if(distanceToCenter > 120)
+        if(distanceToCenter > 120 && ! this.game.world.growthPath?.active)
             this.game.achievements.setProgress('sea', 1)
 
         // Go high achievements

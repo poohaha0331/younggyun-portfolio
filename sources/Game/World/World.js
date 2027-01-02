@@ -32,6 +32,8 @@ import { BuildingPoints } from './BuildingPoints.js'
 import { ParkAnimals } from './ParkAnimals.js'
 import { ParkPeople } from './ParkPeople.js'
 import { LakeFish } from './LakeFish.js'
+import { FlowerRoad } from './FlowerRoad.js'
+import { GrowthPath } from './GrowthPath.js'
 
 export class World
 {
@@ -87,6 +89,8 @@ export class World
             this.parkAnimals = new ParkAnimals()
             this.parkPeople = new ParkPeople(this.parkAnimals.models, this)
             this.lakeFish = new LakeFish()
+            this.flowerRoad = new FlowerRoad()
+            this.growthPath = new GrowthPath()
             this.areas = new Areas()
         }
         else if(step === 2)

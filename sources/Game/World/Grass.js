@@ -126,7 +126,7 @@ export class Grass
         const hidden = step(terrainData.g.sub(0.4), hiddenThreshold)
 
         // Instance
-        const tipnessShadowMix = tipness.oneMinus().mul(terrainDataGrass).mul(this.game.terrain.grassShadeUniform)
+        const tipnessShadowMix = tipness.oneMinus().mul(terrainDataGrass).mul(this.game.terrain.grassShadeNode)
 
         this.material = new MeshDefaultMaterial({
             colorNode: this.game.terrain.colorNode(terrainData),

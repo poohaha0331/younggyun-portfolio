@@ -23,7 +23,7 @@ const PRESETS = {
     },
     winter: {
         label: '겨울',
-        birch: [ '#d9e2ea', '#ffffff' ], oak: [ '#3f6b52', '#5f8c6c' ], cherry: [ '#e4e0ec', '#ffffff' ], bushes: [ '#58806a', '#7ea38a' ], grass: '#e6edf1', dirt: '#e2e4e4', paving: [ '#a9adb1', '#dfe2e4' ],
+        birch: [ '#336b50', '#4b8664' ], oak: [ '#2f6b4a', '#3f7d58' ], cherry: [ '#3c6f58', '#55906f' ], bushes: [ '#3f7358', '#5f9074' ], grass: '#e6edf1', dirt: '#e2e4e4', paving: [ '#a9adb1', '#dfe2e4' ],
         year: { leaves: 0, temperature: - 10, humidity: 0.82, clouds: 0.8, wind: 0.15 },     // cold: the rain falls as light snow
     },
 }
@@ -84,6 +84,31 @@ export class Seasons
         try { localStorage.setItem(STORAGE_KEY, choice) } catch(error) {}
 
         const season = choice === 'auto' ? Seasons.getDateSeason() : choice
+        this.show(season, duration)
+        this.game.world?.flowerRoad?.setSeason(season)
+
+        this.events.dispatchEvent(new Event('change'))
+    }
+
+    // The growth path has its own seasons: meanwhile the air and the ground are those of summer
+    lend()
+    {
+        this.snowBefore = this.game.world.snow?.elevation.value
+        this.show('summer', 0)
+    }
+
+    giveBack()
+    {
+        this.show(this.choice === 'auto' ? Seasons.getDateSeason() : this.choice, 0)
+        if(this.season === 'winter' && this.game.world.snow)
+        {
+            gsap.killTweensOf(this.game.world.snow.elevation)
+            this.game.world.snow.elevation.value = this.snowBefore
+        }
+    }
+
+    show(season, duration)
+    {
         const preset = PRESETS[season]
         this.season = season
 
@@ -102,6 +127,11 @@ export class Seasons
         add(this.game.terrain?.dirtColorUniform, preset.dirt)
         add(world?.floor?.slabLowColor, preset.paving[0])
         add(world?.floor?.slabHighColor, preset.paving[1])
+
+        // Winter: snow lies on top of the trees and bushes
+        for(const leaves of [ world?.birchTrees?.leaves, world?.oakTrees?.leaves, world?.cherryTrees?.leaves, world?.bushes?.foliage ])
+            if(leaves?.snow)
+                gsap.to(leaves.snow, { value: season === 'winter' ? 1 : 0, duration, overwrite: true })
 
         // Snow is bright: much less shade between the blades
         if(this.game.terrain?.grassShadeUniform)
@@ -128,7 +158,5 @@ export class Seasons
 
         // Weather of the season (falling leaves, snow in winter...)
         this.game.yearCycles?.override?.start(preset.year, duration)
-
-        this.events.dispatchEvent(new Event('change'))
     }
 }

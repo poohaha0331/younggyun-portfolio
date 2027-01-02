@@ -1,6 +1,6 @@
 import { alea } from 'seedrandom'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { float, Fn, instance, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { color, float, Fn, instance, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -18,6 +18,7 @@ export class Foliage
         this.colorBNode = colorBNode
         this.seeThrough = seeThrough
         this.seeThroughMultiplier = 1
+        this.snow = uniform(0)              // snow lying on the upper side of the leaves, 0..1
 
         this.setGeometry()
         this.setMaterial()
@@ -140,7 +141,9 @@ export class Foliage
         const colorNode = Fn(() =>
         {
             const mixStrength = normalWorld.dot(this.game.lighting.directionUniform).smoothstep(0, 1)
-            return mix(this.colorANode, this.colorBNode, mixStrength)
+            const leaf = mix(this.colorANode, this.colorBNode, mixStrength)
+            const lying = normalWorld.y.smoothstep(0.18, 0.42).mul(this.snow)
+            return mix(leaf, mix(color('#c9d8ea'), color('#ffffff'), mixStrength), lying)
         })()
         this.material.instance = new MeshDefaultMaterial({
             // shadowSide: THREE.FrontSide,

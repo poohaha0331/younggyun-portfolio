@@ -8,7 +8,6 @@ import { CareerArea } from './CareerArea.js'
 import { SocialArea } from './SocialArea.js'
 import { ToiletArea } from './ToiletArea.js'
 import { BowlingArea } from './BowlingArea.js'
-import { CircuitArea } from './CircuitArea.js'
 import { BehindTheSceneArea } from './BehindTheSceneArea.js'
 import { AchievementsArea } from './AchievementsArea.js'
 import { TimeMachineArea } from './TimeMachineArea.js'
@@ -26,7 +25,6 @@ export class Areas
             [ 'behindTheScene', BehindTheSceneArea ],
             [ 'bowling', BowlingArea ],
             [ 'career', CareerArea ],
-            [ 'circuit', CircuitArea ],
             [ 'cookie', CookieArea ],
             [ 'lab', LabArea ],
             [ 'landing', LandingArea ],
@@ -60,8 +58,6 @@ export class Areas
         //     if(this.bowling.frustum.isIn)
         //         i++
         //     if(this.career.frustum.isIn)
-        //         i++
-        //     if(this.circuit.frustum.isIn)
         //         i++
         //     if(this.cookie.frustum.isIn)
         //         i++
