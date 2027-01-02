@@ -8,7 +8,7 @@ import { Person, STRIDE } from './Person.js'
 // and three people sitting on benches (two friends chatting, one dozing off; they follow their bench if it gets pushed).
 // Models: static/people/people.glb (made by scripts/characters/build.js), moved by Person.js
 
-const RING = { x: 0, z: - 15, radius: 31, walkable: 1.5 }   // lake path: centre radius 31, paved from 28.7 to 33.3 (scripts/build_map.py)
+const RING = { x: 0, z: - 15, radius: 31.4, walkable: 2.1 }   // lake road: paved from 28.2 to 34.6 (scripts/wider_lake_road.py)
 const BENCH_SEAT = { y: - 0.1, z: - 0.1 }                  // bench local seat point (before the bench scale)
 const ACTIVE_DISTANCE = 50                                  // farther than this from the bike: hidden, no animation (performance)
 
