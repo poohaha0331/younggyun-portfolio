@@ -1,6 +1,7 @@
 import { clamp } from 'three/src/math/MathUtils.js'
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
+import flowerRoad from '../data/flowerRoad.js'
 
 export class Map
 {
@@ -44,7 +45,7 @@ export class Map
         this.locations.items = [
             { name: '출발 광장', respawnName: 'landing', offset: { x: 0, y: 0 } },
             { name: '호수', respawnName: 'lake', offset: { x: 0, y: -0.02 } },
-            { name: '레이싱 트랙', respawnName: 'circuit', offset: { x: 0, y: 0 } },
+            { name: '꽃밭길 · 성장 산책길', respawnName: 'flowerRoad', marker: { x: 69, z: - 6 } },
 
             // Park buildings: the bike is placed on the paving in front of the door, facing the building
             // (rotation: the bike's forward is +x turned around y; front of the store / cafe / kiosk from scripts/build_map.py)
@@ -180,8 +181,10 @@ export class Map
         if(!this.modal.isOpen)
             return
 
-        const playerRoundedX = Math.round(this.game.player.position.x)
-        const playerRoundedY = Math.round(this.game.player.position.z)
+        // The growth path is not on the map: the player stays at the end of the flower road
+        const position = this.game.world.growthPath?.active ? flowerRoad.gate : this.game.player.position
+        const playerRoundedX = Math.round(position.x)
+        const playerRoundedY = Math.round(position.z)
 
         if(playerRoundedX !== this.player.roundedPosition.x || playerRoundedY !== this.player.roundedPosition.y)
         {

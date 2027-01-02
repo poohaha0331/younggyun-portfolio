@@ -227,7 +227,7 @@ export class View
 
             const camera = this.defaultCamera.clone()
             camera.aspect = ratio
-            camera.position.setFromSphericalCoords(radius, this.spherical.phi, this.spherical.theta)
+            camera.position.setFromSphericalCoords(radius, this.spherical.basePhi, this.spherical.theta)
             camera.lookAt(new THREE.Vector3())
             camera.updateProjectionMatrix()
             camera.updateMatrixWorld()
@@ -257,7 +257,7 @@ export class View
                 radiusMax *= 1 - this.zoom.speedAmplitude
             
             const offset = new THREE.Vector3()
-            offset.setFromSphericalCoords(radiusMax, this.spherical.phi, this.spherical.theta)
+            offset.setFromSphericalCoords(radiusMax, this.spherical.basePhi, this.spherical.theta)
 
             this.defaultCamera.position.set(0, 0, 0).add(offset)
             this.defaultCamera.lookAt(new THREE.Vector3())
@@ -377,6 +377,10 @@ export class View
         this.spherical.radius.current = lerp(this.spherical.radius.edges.min, this.spherical.radius.edges.max, 1 - this.zoom.smoothedRatio)
         this.spherical.radius.nonIdealRatioOffset = 9
 
+        // Growth path: lower and closer, looking at the signs behind the rider (setLook, used by GrowthPath.js)
+        this.look = { shift: new THREE.Vector3(), closer: 1 }
+        this.spherical.basePhi = this.spherical.phi
+
         this.spherical.offset = new THREE.Vector3()
         this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current, this.spherical.phi, this.spherical.theta)
 
@@ -390,6 +394,15 @@ export class View
             sphericalDebugPanel.addBinding(this.spherical, 'theta', { min: - Math.PI, max: Math.PI, step: 0.001 })
             sphericalDebugPanel.addBinding(this.spherical.radius, 'edges', { min: 0, max: 100, step: 0.001 })
         }
+    }
+
+    setLook(look = null)
+    {
+        const narrow = Math.min(1, this.ratioOverflow / 1.5)        // 1 on an upright phone
+        this.spherical.phi = look ? look.phi : this.spherical.basePhi
+        this.look.shift.set(...(look ? look.shift : [ 0, 0, 0 ]))
+        this.look.shift.x *= 1 - narrow * 0.9
+        this.look.closer = look ? lerp(look.closer[0], look.closer[1], narrow) : 1
     }
 
     setRoll()
@@ -748,10 +761,11 @@ export class View
         this.startExtraDistance = Math.max(0, radiusForName - radiusMaxDefault) * (1 - smoothstep(distanceToStart, 9, 30))
         const radiusMax = radiusMaxDefault + this.startExtraDistance
         this.spherical.radius.current = lerp(this.spherical.radius.edges.min, radiusMax, 1 - this.zoom.smoothedRatio)
-        this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current, this.spherical.phi, this.spherical.theta)
+        this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current * this.look.closer, this.spherical.phi, this.spherical.theta)
 
         // Position
-        this.position.copy(this.focusPoint.smoothedPosition).add(this.spherical.offset)
+        const lookedAt = this.focusPoint.smoothedPosition.clone().add(this.look.shift)
+        this.position.copy(lookedAt).add(this.spherical.offset)
 
         // Default camera position
         this.delta = this.position.clone().sub(this.defaultCamera.position)
@@ -759,7 +773,7 @@ export class View
 
         // Default camera look at and roll
         this.defaultCamera.rotation.set(0, 0, 0)
-        this.defaultCamera.lookAt(this.focusPoint.smoothedPosition)
+        this.defaultCamera.lookAt(lookedAt)
 
         this.roll.velocity = - this.roll.value * this.roll.pullStrength * this.game.ticker.deltaScaled
         this.roll.speed += this.roll.velocity

@@ -628,7 +628,12 @@ def park_board(md):
     _flat_poly(m, [T(*p) for p in _disk(md['start'], md['start_r'], 20)], zr, 'cream')
     for name, (cx, cz) in md['plazas'].items():
         _flat_poly(m, [T(*p) for p in _disk((cx, cz), 9.0, 16)], zr, 'cream')
-    _flat_line(m, [T(*p) for p in md['track'][::4]], 10 * s_, zr, 'dark', closed=True)
+    if md.get('track'):
+        _flat_line(m, [T(*p) for p in md['track'][::4]], 10 * s_, zr, 'dark', closed=True)
+    if md.get('way'):                                                                  # flower road, with dots of flowers on both sides
+        _flat_line(m, [T(*p) for p in md['way']], 6.5 * s_ * 1.4, zr, 'cream')
+        for k, (x, z) in enumerate(md['dots']):
+            _flat_poly(m, [T(*p) for p in _disk((x, z), 1.7, 8)], zr, ('pink', 'yellow', 'purple', 'white')[k % 4])
     _flat_poly(m, [T(*p) for p in _disk((lx, lz), lr, 28)], zr + 0.004, 'sky')
     # icons
     zi = zr + 0.012
@@ -657,6 +662,13 @@ def park_board(md):
                 for j in range(2):
                     if (i + j) % 2 == 0: m.box((p[0] - 0.03 + i * 0.06, p[1] - 0.03 + j * 0.06, zi + 0.02), (0.06, 0.06, 0.01), 'black')
             labels.append(('레이싱', p))
+        elif name == 'flower':
+            badge(p, 'pink')
+            for k in range(5):
+                a = k * 2 * math.pi / 5 + math.pi / 2
+                m.cyl((p[0] + 0.032 * math.cos(a), p[1] + 0.032 * math.sin(a), zi), (p[0] + 0.032 * math.cos(a), p[1] + 0.032 * math.sin(a), zi + 0.025), 0.025, 'white', seg=8)
+            m.cyl((p[0], p[1], zi), (p[0], p[1], zi + 0.032), 0.02, 'yellow', seg=8)
+            labels.append(('꽃밭길', p))
     for text, p in labels:
         m.text(text, (p[0], p[1] - 0.15, zi), 0.06, 0.015, 'darkbrown', font='kr')
     m.text('호수', (T(lx, lz)[0], T(lx, lz)[1], zr + 0.01), 0.07, 0.015, 'white', font='kr')

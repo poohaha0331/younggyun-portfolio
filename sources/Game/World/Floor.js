@@ -64,7 +64,8 @@ export class Floor
             const slab = slabTerrain.mul(slabNoise.mul(0.5).add(0.5))
             // return vec3(slab)
             
-            const finalColor = mix(baseColor, slabColor, slab)
+            // Winter part of the growth path: a little snow on the road too
+            const finalColor = mix(mix(baseColor, slabColor, slab), color('#e6ecf1'), this.game.terrain.winterNode.mul(slabNoise.mul(0.35).add(0.35)))
             return finalColor
         })()
 
@@ -72,7 +73,7 @@ export class Floor
         const material = new MeshDefaultMaterial({
             colorNode: colorNode,
             normalNode: vec3(0, 1, 0),
-            shadowNode: terrainData.g.mul(this.game.terrain.grassShadeUniform),
+            shadowNode: terrainData.g.mul(this.game.terrain.grassShadeNode),
             hasWater: false,
             hasLightBounce: false,
             wireframe: false

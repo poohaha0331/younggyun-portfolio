@@ -2,7 +2,6 @@ import { Game } from './Game.js'
 import { Inputs } from './Inputs/Inputs.js'
 import { Menu } from './Menu.js'
 import { Modals } from './Modals.js'
-import { CircuitArea } from './World/Areas/CircuitArea.js'
 import { LabArea } from './World/Areas/LabArea.js'
 import { ProjectsArea } from './World/Areas/ProjectsArea.js'
 
@@ -26,10 +25,6 @@ export class ClosingManager
                 if(this.game.world.whispers?.menu.inputFlag.isOpen)
                     this.game.world.whispers.menu.inputFlag.close()
 
-                // Circuit flag select => Close
-                else if(this.game.world.areas?.circuit?.menu.inputFlag.isOpen)
-                    this.game.world.areas.circuit.menu.inputFlag.close()
-                
                 // Modal open => Close
                 else if(this.game.modals.state === Modals.OPEN)
                     this.game.modals.close()
@@ -37,10 +32,6 @@ export class ClosingManager
                 // Menu open => Close
                 else if(this.game.menu.state === Menu.OPEN || (this.game.inputs.mode !== Inputs.MODE_GAMEPAD && this.game.menu.state === Menu.OPENING))
                     this.game.menu.close()
-
-                // Circuit running
-                else if(this.game.world.areas?.circuit?.state === CircuitArea.STATE_RUNNING || this.game.world.areas?.circuit?.state === CircuitArea.STATE_STARTING)
-                    this.game.menu.open('circuit')
 
                 // Projects => Close
                 else if(this.game.world.areas?.projects && (this.game.world.areas?.projects.state === ProjectsArea.STATE_OPEN || this.game.world.areas?.projects.state === ProjectsArea.STATE_OPENING))
@@ -86,23 +77,11 @@ export class ClosingManager
                 this.game.modals.close()
         })
 
-        // On modal close => Go to wandering or racing
+        // On modal close => Go to wandering
         const modalMenuCloseCallback = () =>
         {
             this.game.inputs.filters.clear()
-
-            if(
-                this.game.world.areas?.circuit?.state === CircuitArea.STATE_RUNNING ||
-                this.game.world.areas?.circuit?.state === CircuitArea.STATE_STARTING ||
-                this.game.world.areas?.circuit?.state === CircuitArea.STATE_ENDING
-            )
-            {
-                this.game.inputs.filters.add('racing')
-            }
-            else
-            {
-                this.game.inputs.filters.add('wandering')
-            }
+            this.game.inputs.filters.add('wandering')
         }
         this.game.modals.events.on('close', modalMenuCloseCallback)
         this.game.menu.events.on('close', modalMenuCloseCallback)
